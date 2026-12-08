@@ -2,7 +2,7 @@
 // Then six rooms with nobody in them, then the room you left off in, which is the menu. When the credit stands, the picture narrows, and then it and the song fade out together. Between rooms an eye blinks, while the music of one runs into the next.
 (function (g) {
   const H = g.HUM, N = H.grid, SONG = { music: 'dont-believe-the-grass', from: 198 }, SHUT = .44, OPEN = .74, BLEND = 2.4, STAND = 1.5, CROP = 2.4, RISE = .5;      // seconds: an eye closing and opening, one track becoming another, the finished credit standing, the picture narrowing, how long before the first room its music starts
-  const ZOOM = 3.4, HOLD = 1.4, OFF = .9, DARK = .5, TV = ZOOM + HOLD + OFF + DARK;      // then the picture is a television (src/tv.js): drawing back from it, watching it, the tape stopping and the set going off, the dark after
+  const ZOOM = 3.6, HOLD = .9, OFF = 2.2, DARK = .6, TV = ZOOM + HOLD + OFF + DARK;      // then the picture is a television (src/tv.js): drawing back from it, watching it, static creeping in until a switch clicks it off, the dark after
   const PUT = { 0: [3.1, 4.8], 1: [2.8, 8.9], 4: [10.9, 3.2] };   // three of the lights hang behind a pillar, as the camera sees it
   const wink = (t, i) => H.hash(Math.floor(t * 22), i, 5);
   // from: optional music offset in seconds. look: [x, y] on the floor the camera crosses from and to. act(s, u, t, q) changes the frame: u runs 0 to 1, t in seconds
@@ -31,7 +31,7 @@
 
   H.Intro = R => {
     // t: seconds since the click, null before it. cut: when the first room opens, null until the children are done. lead(over): set by the game, starts the menu's music
-    const I = { on: false, lead: null, get shown() { return shown; }, t: null, cut: null, ready: 0, bars: 0, SHOTS, get tv() { if (out) return out.tv; if (I.cut === null || I.t === null || I.t >= I.cut) return null; const u = I.t - I.cut + TV, k = x => Math.max(0, Math.min(1, x)); return u < 0 ? null : { zoom: k(u / ZOOM), off: k((u - ZOOM - HOLD) / OFF), dark: k((u - ZOOM - HOLD - OFF) / DARK) }; }, get HOME() { return I.cut === null ? Infinity : I.cut + ALL; } }, smooth = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+    const I = { on: false, lead: null, get shown() { return shown; }, t: null, cut: null, ready: 0, bars: 0, SHOTS, get tv() { if (out) return out.tv; if (I.cut === null || I.t === null || I.t >= I.cut) return null; const u = I.t - I.cut + TV, k = x => Math.max(0, Math.min(1, x)); return u < 0 ? null : { zoom: k(u / ZOOM), off: k((u - ZOOM - HOLD) / OFF), dark: k((u - ZOOM - HOLD - OFF) / DARK) }; }, get HOME() { return I.cut === null ? Infinity : I.cut + ALL; } }, smooth = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u), slowIn = u => smooth(u) ** 1.3;
     let play = null, toys = null, ground, clock = 0, shown = 0, out = null, heard = -3;
     const build = s => { if (s.q) return false; const r = s.isle ? H.isle() : H.get(s.room), q = H.compile(s.edit ? s.edit(r) : r); R.load(q); s.q = q; return true; };
     I.prepare = () => { const s = SHOTS.find(s => !s.q); if (!s) return false; build(s); if (H.sound) H.sound.ready(s.q.room.music || s.q.th.music); I.ready++; return true; };
@@ -47,7 +47,7 @@
     };
     // music changes round a cut, not on it: the next track starts early and the last one is still going after. n: which room, SHOTS.length for the menu
     const music = () => {
-      if (heard < -2 && I.t >= I.cut - OFF - DARK) { heard = -2; H.sound.room(null, 0, null, undefined, .04); H.sound.tape('stop'); } if (heard === -2 && I.t >= I.cut - OFF * .55 - DARK) { heard = -1; H.sound.tape('off'); } let n = -1, s = I.cut; while (n < SHOTS.length && I.t >= s - (n < 0 ? RISE : BLEND / 2)) { n++; s += n < SHOTS.length ? SHOTS[n].len : 0; }
+      if (heard < -1 && I.t >= I.cut - DARK) { heard = -1; H.sound.room(null, 0, null, undefined, .03); H.sound.tape('click'); } let n = -1, s = I.cut; while (n < SHOTS.length && I.t >= s - (n < 0 ? RISE : BLEND / 2)) { n++; s += n < SHOTS.length ? SHOTS[n].len : 0; }
       const tr = i => SHOTS[i].q.room.music || SHOTS[i].q.th.music; if (n + 1 < SHOTS.length && SHOTS[n + 1].q) H.sound.cue(tr(n + 1), SHOTS[n + 1].from); if (n < 0 || n === heard) return; heard = n;
       if (n < SHOTS.length) { build(SHOTS[n]); H.sound.room(SHOTS[n].q.th, SHOTS[n].q.lights.length, tr(n), SHOTS[n].from, n ? BLEND : RISE + 1.3); } else if (I.lead) I.lead(BLEND);
     };
@@ -59,6 +59,7 @@
       I.t += dt; if (!SHOTS.at(-1).q) I.prepare(); if (play && play.asked === null) play.spell();
       if (I.cut === null && play && play.S.done !== null) I.cut = I.t + STAND + CROP + TV; else if (I.cut === null && (play && play.began !== null ? play.S.t - play.began > 14 : I.t > (play ? 60 : 14))) I.cut = I.t + CROP + TV;
       // the picture narrows on the island only as far as the letters on the wall, and the rest of the way once the set is off
+      if (H.sound && H.sound.warp) { const w = I.on ? I.tv : null; H.sound.warp(w && w.dark < .2 ? Math.round(slowIn(w.zoom) * 50) / 50 : 0, w && !w.dark ? 1 - Math.round(w.off * 20) / 25 : 1); H.sound.snow(w && !w.dark ? Math.round(w.off * 40) / 40 : 0); }
       if (I.cut === null) return; I.bars = .7 * smooth((I.t - I.cut + TV + CROP) / CROP) + .3 * smooth((I.t - I.cut + .8) / .8); if (H.sound) music(); if (I.t >= I.HOME) { I.on = false; drop(); }
     };
     const drop = () => { for (const s of [ISLE, ...SHOTS]) if (s.q) { R.unload(s.q); s.q = null; } play = toys = null; };

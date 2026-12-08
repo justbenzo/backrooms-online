@@ -31,6 +31,16 @@
     let last = 0; const mix = () => { const now = performance.now(), still = H.muted || document.hidden, step = Math.min(.12, (now - last) / 1000) / (still ? .15 : span); last = now; for (const k in tape) { const q = tape[k], to = k === track && !still && q.from === undefined ? 1 : 0; q.v += Math.max(-step, Math.min(step, to - q.v)); if (q.v < 1e-6) q.v = 0; q.e.volume = Math.min(1, TRACKS[k] * vol.music) * Math.sin(q.v * q.v * (3 - 2 * q.v) * Math.PI / 2); if (!to && q.v <= 0 && !q.e.paused && !(k === track && q.from !== undefined)) q.e.pause(); else if (to && q.e.paused) run(q.e); } };   // a paused track picks up where it left off
     let a = null, out, dry, wet, humG, th = null, nl = 0;
     const noise = (d, f) => { const b = a.createBuffer(1, a.sampleRate * d, a.sampleRate), q = b.getChannelData(0); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * f(i / q.length); return b; };
+    // one warp: in, through a wavering delay, a filter closing to the size of a little speaker, and an echo, to dest
+    let wv = 0, wl = 1; const W = [], fed = new Set();
+    const bend = dest => {
+      const i = a.createGain(), d = a.createDelay(.1), lf = a.createOscillator(), dep = a.createGain(), lp = a.createBiquadFilter(), hp = a.createBiquadFilter(), ec = a.createDelay(1), fb = a.createGain(), eo = a.createGain();
+      d.delayTime.value = .012; lf.frequency.value = .9; dep.gain.value = 0; lf.connect(dep); dep.connect(d.delayTime); lf.start(); lp.type = 'lowpass'; lp.frequency.value = 22000; lp.Q.value = .9; hp.type = 'highpass'; hp.frequency.value = 10;
+      ec.delayTime.value = .19; fb.gain.value = 0; eo.gain.value = 0; i.connect(d); d.connect(hp); hp.connect(lp); const lv = a.createGain(); lp.connect(lv); lv.connect(dest); lp.connect(ec); ec.connect(fb); fb.connect(ec); ec.connect(eo); eo.connect(dest);
+      return { i, set(v, t, l) { const k = v ? .06 : .003; lv.gain.setTargetAtTime(l, t, .05); dep.gain.setTargetAtTime(.0022 * v * v, t, k); lp.frequency.setTargetAtTime(22000 * Math.pow(2600 / 22000, v), t, k); hp.frequency.setTargetAtTime(10 + 250 * v, t, k); fb.gain.setTargetAtTime(.42 * v, t, k); eo.gain.setTargetAtTime(.5 * v, t, k); } };
+    };
+    const feed = k => { if (!k || fed.has(k) || !tape[k] || !W.length) return; try { a.createMediaElementSource(tape[k].e).connect(W[1].i); fed.add(k); } catch (e) { fed.add(k); } };   // a track, once it has gone through, stays wired through: untouched while v is 0
+    const into = () => W.length ? W[0].i : dry;
     const S = {
       start() {
         if (live) return; live = true; play(track); setInterval(mix, 30); const C = g.AudioContext || g.webkitAudioContext; if (!C) return; a = new C(); out = a.createGain(); out.gain.value = H.muted ? 0 : .7 * vol.fx; out.connect(a.destination); dry = a.createGain(); dry.connect(out); hiss = noise(3, () => 1);
@@ -47,8 +57,8 @@
       hit(dur, freq, q, v, type = 'lowpass', curve = x => Math.pow(1 - x, 3)) { if (!a) return; const s = a.createBufferSource(), f = a.createBiquadFilter(), k = a.createGain(); s.buffer = noise(dur, curve); f.type = type; f.frequency.value = freq * (.9 + Math.random() * .2); f.Q.value = q; k.gain.value = v; s.connect(f); f.connect(k); k.connect(dry); s.start(); },
       // A step is heel, then toe, then whatever the floor does about it. Every layer fades in: an instant start is what makes a step sound sharp.
       // layer: [delay, fade in, length, filter, frequency, Q, loudness, frequency at the end]
-      foot(m, run, at = 0, loud = 1) {
-        if (!a) return; const L = STEP[m] || STEP.concrete, t = a.currentTime + at, v = loud * (run ? 1.3 : 1) * (.82 + Math.random() * .36), k = .92 + Math.random() * .16, pan = a.createStereoPanner(); side = -side; pan.pan.value = side * .10; pan.connect(dry);
+      foot(m, run, at = 0, loud = 1, bus = dry) {
+        if (!a) return; const L = STEP[m] || STEP.concrete, t = a.currentTime + at, v = loud * (run ? 1.3 : 1) * (.82 + Math.random() * .36), k = .92 + Math.random() * .16, pan = a.createStereoPanner(); side = -side; pan.pan.value = side * .10; pan.connect(bus);
         for (const [d, up, len, type, f, q, g0, f1] of L) { const n = a.createBufferSource(), b = a.createBiquadFilter(), e = a.createGain(), t0 = t + d * (run ? .7 : 1) * k; n.buffer = hiss; n.loop = true; b.type = type; b.frequency.setValueAtTime(f * k, t0); if (f1) b.frequency.linearRampToValueAtTime(f1 * k, t0 + len); b.Q.value = q; e.gain.setValueAtTime(0, t0); e.gain.linearRampToValueAtTime(g0 * v, t0 + up); e.gain.setTargetAtTime(0, t0 + up, (len - up) / 3.5); n.connect(b); b.connect(e); e.connect(pan); n.start(t0, Math.random() * 2); n.stop(t0 + len * 1.6); }
       },
       step(m, run) { S.foot(m, run); },
@@ -66,16 +76,26 @@
       dread(v) { if (dreadG) dreadG.gain.setTargetAtTime(v * .30, a.currentTime, v > .6 ? .12 : .5); },
       // wooden blocks, and small boots on grass: k is wood, kick, puff or step. v how hard, x where from left to right, -1 to 1
       toy(k, v, x) {
-        if (!a) return; if (k === 'step') return S.foot('grass', true, 0, v * .5); const t = a.currentTime, pan = a.createStereoPanner(); pan.pan.value = Math.max(-.6, Math.min(.6, x * .6)); pan.connect(dry);
+        if (!a) return; if (k === 'step') return S.foot('grass', true, 0, v * .5, into()); const t = a.currentTime, pan = a.createStereoPanner(); pan.pan.value = Math.max(-.6, Math.min(.6, x * .6)); pan.connect(into());
         const puff = (f, len, g0) => { const n = a.createBufferSource(), b = a.createBiquadFilter(), e = a.createGain(); n.buffer = hiss; n.loop = true; b.type = 'lowpass'; b.frequency.value = f; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g0, t + .008); e.gain.setTargetAtTime(0, t + .008, len / 3.5); n.connect(b); b.connect(e); e.connect(pan); n.start(t, Math.random() * 2); n.stop(t + len * 2); };
         const knock = (f, len, g0) => { const o = a.createOscillator(), e = a.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f * 1.25, t); o.frequency.exponentialRampToValueAtTime(f, t + .02); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g0, t + .003); e.gain.setTargetAtTime(0, t + .003, len / 4); o.connect(e); e.connect(pan); o.start(t); o.stop(t + len * 2); };
         const r = .92 + Math.random() * .16; if (k === 'wood') { const low = v > .6; knock((low ? 290 : 430) * r, .07, .10 * v); knock((low ? 705 : 1090) * r, .035, .045 * v); puff(420, .12, .16 * v); } else if (k === 'kick') { puff(260, .10, .34 * v); knock(330 * r, .05, .07 * v); } else puff(700, .10, .07 * v);
       },
       tick() { S.hit(.02, 3200, 4, .10, 'bandpass'); },
       // the opening's television. stop: the recorder's mechanism lets go of the tape, which hisses as the picture tears. off: the set goes, a thump and the high note of the tube dying away
+      // the opening's television. click: the switch, a hard little snap and the case knocking, and the hum of the tube gone with it
       tape(k) {
-        if (!a) return; if (k === 'stop') { S.hit(.05, 2400, 2.5, .10, 'bandpass'); S.hit(.14, 170, .9, .30); S.tone(110, 70, .12, .07, 'triangle', .02); S.hit(.45, 3600, .5, .045, 'bandpass', x => (x < .1 ? x / .1 : 1) * Math.pow(1 - x, 1.4)); return; }
-        S.hit(.22, 110, .8, .32); S.tone(240, 48, .18, .05, 'sine', .01); S.tone(7600, 5200, .55, .012, 'sine', .02); S.hit(.08, 900, 1.2, .06, 'bandpass');
+        if (!a || k !== 'click') return; S.hit(.012, 3400, .8, .55, 'bandpass', x => Math.pow(1 - x, 2)); S.hit(.03, 1200, 1.5, .22, 'bandpass'); S.hit(.09, 160, .9, .22); S.tone(7400, 6800, .12, .006, 'sine');
+      },
+      // static rising on the glass: v 0 to 1
+      snow(v) {
+        if (!a) return; if (!S.sn) { if (!v) return; const n = a.createBufferSource(), b = a.createBiquadFilter(), hp = a.createBiquadFilter(), k = a.createGain(); n.buffer = hiss; n.loop = true; b.type = 'lowpass'; b.frequency.value = 7000; hp.type = 'highpass'; hp.frequency.value = 500; k.gain.value = 0; n.connect(hp); hp.connect(b); b.connect(k); k.connect(dry); n.start(); S.sn = k; }
+        S.sn.gain.setTargetAtTime(v ? .015 + .11 * v * v : 0, a.currentTime, v ? .08 : .004);
+      },
+      // the sound going into the television as the picture draws back: v 0 to 1. Thinner, echoing, the speed of the tape wavering. 0 is untouched
+      warp(v, l = 1) {
+        if (!a || v === wv && l === wl) return; if (v > 0 && !W.length) { W.push(bend(dry), bend(a.destination)); for (const k in tape) feed(k); }
+        wv = v; wl = l; const t = a.currentTime; for (const w of W) w.set(v, t, l); if (v > 0) feed(track);
       },
       turned() { S.hit(.5, 320, 3, .34, 'bandpass', x => Math.sin(x * 60) ** 2 * (1 - x)); },
       caught(k) { if (!a) return; S.hit(1.4, k === 'smiler' ? 900 : 160, 1.2, .8, k === 'smiler' ? 'bandpass' : 'lowpass', x => (x < .04 ? x / .04 : Math.pow(1 - x, 2))); },
