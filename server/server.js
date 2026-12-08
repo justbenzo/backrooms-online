@@ -10,7 +10,7 @@ for (let k = 0; k < argv.length; k++) { if (argv[k] === '--seed') SEED = +argv[+
 const log = (...a) => QUIET || console.log(new Date().toTimeString().slice(0, 8), ...a);
 
 // ---- the game's own files, loaded the way tools/check.js does. Rooms in index.html order, so H.order[0] is the same room as in the browser
-for (const f of ['core', 'materials', 'themes', 'props', 'compile', 'items', 'bag', 'rules', 'gen', 'gen37', 'path', 'coop', 'beings']) require(path.join(SRC, f + '.js'));
+for (const f of ['core', 'materials', 'themes', 'props', 'compile', 'tubes', 'items', 'bag', 'rules', 'gen', 'gen37', 'path', 'coop', 'beings']) require(path.join(SRC, f + '.js'));
 const listed = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/rooms\/([\w-]+)\.js/g)].map(m => m[1] + '.js');
 for (const f of new Set([...listed, ...fs.readdirSync(ROOMS).filter(f => f.endsWith('.js'))])) require(path.join(ROOMS, f));
 if (process.env.HUM_TEST_ROOMS && process.env.DATA_DIR && process.send && PORT === 0) {
@@ -60,7 +60,13 @@ const deny = (p, code, why) => { send(p, 'denied', { code, why }); p.sock.end();
 
 // ---- players. P holds authenticated connections; W.accounts holds their saves
 const P = new Map(), TINTS = 8;
-const pub = p => ({ id: p.id, name: p.name, col: p.col, room: p.room || null, ...(p.x === undefined ? {} : { x: r2(p.x), y: r2(p.y), z: r2(p.z) }), dir: p.dir, anim: p.anim, look: p.look, torch: p.torch ? 1 : 0, aim: r2(p.aim || 0), raft: p.raft, seat: p.seat, ride: p.ride?.id, t: W.t });
+const rideData = p => {
+  const r = C.rideState(p.ride);
+  if (!r) return {};
+  const { s, v, slope, branch, branchAt } = r;
+  return { ride: r.ride, s: r2(s), v: r2(v), slope: r2(slope), ...(branch && { branch, branchAt }) };
+};
+const pub = p => ({ id: p.id, name: p.name, col: p.col, room: p.room || null, ...(p.x === undefined ? {} : { x: r2(p.x), y: r2(p.y), z: r2(p.z) }), dir: p.dir, anim: p.anim, look: p.look, torch: p.torch ? 1 : 0, aim: r2(p.aim || 0), raft: p.raft, seat: p.seat, oar: p.raft && p.paddle && Math.hypot(...p.paddle) > .01 ? 1 : undefined, ...rideData(p), t: W.t });
 // Hold fresh accounts' places until their first room message, even if both sign in on the same tick.
 const rest = (q, occupied) => {
   const e = q.room.start || Object.values(q.entries)[0], p = N.rest(q, e, !!q.th.risk);
@@ -81,7 +87,7 @@ const raftsOf = q => { if (!q.room.rafts?.length) return []; if (!rafts.has(q.id
 const raftState = q => raftsOf(q).map(({ id, x, y, z, a, v }) => ({ id, x, y, z, a, v }));
 const splitState = (p, s, round) => {
   const o = round.players.find(o => o.key === p.key);
-  send(p, 'split', { room: p.room, id: s.id, done: round.done, canPick: !!o && !round.done && !o.pick, participant: !!o, loot: round.done ? o?.loot || [] : undefined, rev: p.account.rev || 0 });
+  send(p, 'split', { room: p.room, id: s.id, done: round.done, canPick: !!o && !round.done && !o.pick, participant: !!o, loot: round.done ? o?.loot || [] : undefined, how: round.done ? o?.how : undefined, n: round.players.length, left: r2(Math.max(0, round.until - W.t)), rev: p.account.rev || 0 });
 };
 const setFlag = (k, v) => { if ((W.flags[k] || 0) !== v) { if (v) W.flags[k] = v; else delete W.flags[k]; all('flag', { k, v }); } };
 const resolve = (id, s, round) => {
@@ -105,7 +111,7 @@ const carry = (p, a) => {
 };
 const grounded = (p, a) => { carry(p, a); p.account.me = Object.assign(p.account.me || {}, coords(p)); };
 const carried = p => !!(p.ride || p.raft);
-const attachment = (p, at) => send(p, 'carry', { room: p.room, t: W.t, gen: p.carryGen || 0, ride: p.ride?.id, raft: p.raft, seat: p.seat, heading: p.ride?.heading, ...coords(p), ...at });
+const attachment = (p, at) => send(p, 'carry', { room: p.room, t: W.t, gen: p.carryGen || 0, ...rideData(p), raft: p.raft, seat: p.seat, heading: p.ride?.heading, ...coords(p), ...at });
 const changeCarry = p => { p.carryGen = (p.carryGen || 0) + 1; attachment(p, { changed: true }); };
 const release = (p, count) => { if (p.holding) send(p, 'holding', { room: p.room, id: null }); C.release(holds, p, W.t, count === 1); C.flags(holds, W.t, setFlag); };
 const detach = (p, q) => {
@@ -125,16 +131,17 @@ const tickCoop = (id, dt, broadcast) => {
   const q = lay(id), ps = inRoom(id);
   for (const p of ps) if (p.holding && W.t - p.last.t > 3) release(p, ps.length);
   if (q.room.rafts?.length) {
-    for (const r of raftsOf(q)) {
-      const riders = ps.filter(p => p.raft === r.id);
-      for (const p of riders) if (W.t - p.paddleAt > .35) delete p.paddle;
-      C.paddle(q, r, riders, dt);
-      for (const p of riders) carry(p, C.seat(r, p.seat));
-    }
+    const rs = raftsOf(q);
+    for (const p of ps) if (p.raft && W.t - p.paddleAt > .35) delete p.paddle;
+    for (const r of rs) C.paddle(q, r, ps.filter(p => p.raft === r.id), dt, W.flags, rs, W.t);
+    for (const p of ps) if (p.raft) carry(p, C.seat(rs.find(r => r.id === p.raft), p.seat));
     if (broadcast) toRoom(id, 'rafts', { room: id, t: W.t, list: raftState(q) });
   }
   C.rides(ps, dt, carry, p => {
     grounded(p, N.walkable(q, p.x, p.y) ? { ...p, z: N.floor(q, p.x, p.y) } : p.ride.safe); delete p.ride; changeCarry(p);
+  }, W.flags, W.t, (p, t) => {
+    attachment(p, { t });
+    all('pos', [{ ...pub(p), t }], p);
   });
   if (broadcast) for (const p of ps) if (carried(p)) attachment(p);
 };
@@ -227,9 +234,13 @@ const on = {
       save();
     }
     if (!rec.room || !rec.me) {
-      const room = rec.room && lay(rec.room) ? rec.room : H.order[0];
+      const start = process.env.HUM_START, room = rec.room && lay(rec.room) ? rec.room : start && lay(start) ? start : H.order[0];      // HUM_START: where new players wake, for trying a level
       const occupied = [...P.values()].map(o => o.room === room ? o : o.rest?.room === room ? o.rest : null).filter(o => o && o.x !== undefined);
       p.rest = { ...rest(lay(room), occupied), room };
+    }
+    if (rec.room && rec.me) {
+      const q = lay(rec.room), at = q && C.relocate(q, rec.me);
+      if (at) Object.assign(rec.me, at);
     }
     send(p, 'welcome', { rest: p.rest, id: p.id, name: p.name, token: issued, col: p.col, seed: W.seed, t: r2(W.t), flags: W.flags, rev: rec.rev || 0, seen: rec.seen, you: rec.room ? { room: rec.room, me: rec.me, read: rec.read || {} } : null, players: [...P.values()].map(pub) });
     P.set(p.id, p); all('join', pub(p), p); log(`${p.name} joined (${P.size} here)`);
@@ -240,6 +251,9 @@ const on = {
     const coopRoom = q.room.rafts?.length || q.spots.some(s => s.hold || s.ride || s.split);
     if (old === id && coopRoom) return;
     if (old && old !== id) depart(p);
+    const saved = p.account.room === id && p.account.me;
+    const repaired = saved && (C.relocate(q, saved) || C.relocate(q, d) && { x: saved.x, y: saved.y, z: saved.z });
+    if (repaired) { Object.assign(saved, repaired); d = { ...d, ...repaired }; }
     if (coopRoom) {
       const entries = [q.room.start, ...Object.values(q.entries), p.account.room === id && p.account.me].filter(Boolean);
       const at = entries.find(e => C.near(e, d) <= 2 && N.walkLine(q, e, d));
@@ -249,8 +263,8 @@ const on = {
     if (old && old !== id && p.x !== undefined && W.life[old]) { W.room = old; const r = D.leave(know(old, p), id); if (r) chases.push({ ...r, pid: p.id }); }
     const empty = !inRoom(id).length; p.room = id; p.rest = null; p.fresh = coopRoom ? 0 : 1; p.coopRoom = !!coopRoom; p.gone = 0; Object.assign(p, pos(d, p)); if (coopRoom) { p.ex = p.x; p.ey = p.y; } p.last = { t: W.t, x: p.x, y: p.y }; W.seen[id] = 1; p.account.room = id; p.account.seen[id] = 1;
     if (p.x !== undefined) p.account.me = Object.assign(p.account.me || {}, { x: r2(p.x), y: r2(p.y), z: r2(p.z), dir: p.dir }); p.moved = 1;
-    floorOf(id); const st = stores(id);
-    if (coopRoom && (initial.x !== p.x || initial.y !== p.y)) send(p, 'fix', { room: id, ...coords(p) });
+    C.relocateFloor(q, floorOf(id)); const st = stores(id);
+    if ((coopRoom || repaired) && (initial.x !== p.x || initial.y !== p.y)) send(p, 'fix', { room: id, ...coords(p) });
     p.wake = empty; if (empty && p.x !== undefined) wake(p);
     send(p, 'here', { room: id, floor: W.floor[id], stores: st, life: lifeOf(id), carryGen: p.carryGen || 0 });
     if (q.room.rafts?.length) send(p, 'rafts', { room: id, t: W.t, list: raftState(q) });
@@ -259,9 +273,12 @@ const on = {
     if (!d || d.room !== p.room || !p.room) return; const q = lay(p.room), n = pos(d, p); if (n.x === undefined) return;
     if (carried(p) || (d.gen ?? 0) !== (p.carryGen || 0)) return;
     const dt = W.t - p.last.t, far = Math.hypot(n.x - p.last.x, n.y - p.last.y);
+    const currents = q.room.flows?.length;
+    const flow = currents ? Math.max(...[p, n, { x: (p.x + n.x) / 2, y: (p.y + n.y) / 2 }].map(a => Math.hypot(...C.current(q, a.x, a.y, W.flags, W.t)))) : 0;
+    const speed = 7.5 + flow;
     if (p.coopRoom && dt < .07) return;
-    if (p.coopRoom && (!N.stepped(q, p, n) || far > 7.5 * Math.min(dt, 1.25) + .5)) return send(p, 'fix', { room: p.room, ...coords(p) });
-    if (!(n.x >= 0 && n.y >= 0 && n.x <= q.w && n.y <= q.h) || far > 7.5 * Math.max(dt, .1) + 1.5 && !p.fresh) return send(p, 'fix', { room: p.room, x: p.last.x, y: p.last.y });
+    if (p.coopRoom && (!N.stepped(q, p, n) || far > speed * Math.min(dt, 1.25) + .5)) return send(p, 'fix', { room: p.room, ...coords(p) });
+    if (!(n.x >= 0 && n.y >= 0 && n.x <= q.w && n.y <= q.h) || far > speed * Math.max(dt, .1) + 1.5 && !p.fresh) return send(p, 'fix', { room: p.room, x: p.last.x, y: p.last.y });
     if (p.holding && (n.moving || n.gone || Math.hypot(n.x - p.anchor[0], n.y - p.anchor[1]) > .04)) release(p, inRoom(p.room).length);
     if (p.fresh) { p.ex = n.x; p.ey = n.y; } p.fresh = 0; Object.assign(p, n); if (p.wake) wake(p); p.last = { t: W.t, x: p.x, y: p.y }; p.moved = 1;
     const rec = p.account; rec.me = Object.assign(rec.me || {}, { x: r2(p.x), y: r2(p.y), z: r2(p.z), dir: p.dir });
@@ -311,7 +328,7 @@ const on = {
     if (action === 'open') {
       round = W.splits[s.id] = C.openSplit(round, p.key, W.t, ps.length, s.split);
       if (!round.done) activeSplits.set(s.id, { room: p.room, s, round });
-      if (!resolve(p.room, s, round)) { save(); splitState(p, s, round); } return;
+      if (!resolve(p.room, s, round)) { save(); for (const o of ps) if (round.players.some(q => q.key === o.key)) splitState(o, s, round); } return;
     }
     const slot = round?.players.find(o => o.key === p.key);
     if (action === 'pick' && slot && !round.done && !slot.pick && ['share', 'take'].includes(d.pick)) {

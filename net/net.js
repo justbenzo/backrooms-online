@@ -39,12 +39,15 @@
   // ---- other players, drawn .12 s behind so there are always two points to go between
   const LAG = .12, ELAG = .22;
   const at = (s, t) => { if (!s.length) return null; if (t <= s[0][0]) return s[0]; for (let k = s.length - 1; k > 0; k--) if (t >= s[k - 1][0]) { const a = s[k - 1], b = s[k], u = Math.min(1, (t - a[0]) / Math.max(1e-3, b[0] - a[0])); return [t, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u]; } return s[s.length - 1]; };
+  const ride = d => d.ride ? { ride: d.ride, s: d.s, v: d.v, slope: d.slope, branch: d.branch ?? null, branchAt: d.branchAt ?? null } : null;
   const peer = d => {
-    let p = peers.get(d.id); if (!p) peers.set(d.id, p = { id: d.id, s: [], step: 0 }); if (p.room !== d.room) { p.s = []; p.rideS = null; p.rideEnd = null; p.ride = null; p.x = undefined; p.sure = 0; }
-    Object.assign(p, { name: d.name ?? p.name, col: d.col ?? p.col, room: d.room, dir: d.dir ?? p.dir, look: d.look || p.look || 'hazmat', torch: d.torch, aim: d.aim, raft: d.raft, seat: d.seat, net: d.anim || p.net || ['idle', 0] }); p.tint = NT.TINT[p.col] || null; p.anim ??= p.net;
+    let p = peers.get(d.id); if (!p) peers.set(d.id, p = { id: d.id, s: [], step: 0 }); if (p.room !== d.room) { p.s = []; p.rideS = null; p.rideEnd = null; p.ride = p.carry = null; p.x = undefined; p.sure = 0; }
+    Object.assign(p, { name: d.name ?? p.name, col: d.col ?? p.col, room: d.room, dir: d.dir ?? p.dir, look: d.look || p.look || 'hazmat', torch: d.torch, aim: d.aim, raft: d.raft, seat: d.seat, busy: d.raft ? !!d.oar : undefined, net: d.anim || p.net || ['idle', 0] }); p.tint = NT.TINT[p.col] || null; p.anim ??= p.net;
     if (d.x !== undefined && Number.isFinite(d.t) && (d.ride || p.ride)) {
       clock(d.t); p.rideS ||= []; remember(p.rideS, d); p.rideEnd = d.ride ? null : d.t;
     }
+    if (d.ride && !p.ride) p.carry = ride(d);
+    else if (!p.rideS) p.carry = null;
     p.ride = d.ride;
     if (d.x !== undefined) { p.s.push([now(), d.x, d.y, d.z || 0]); if (p.s.length > 6) p.s.shift(); if (p.x === undefined) Object.assign(p, { x: d.x, y: d.y, z: d.z || 0 }); }
   };
@@ -64,21 +67,28 @@
   const clock = t => {
     const n = now(); offset = Math.min(offset + Math.max(0, n - clockAt) * .12, n - t); clockAt = n;
   };
-  const remember = (list, d) => { list.push([d.t, d.x, d.y, d.z, d.a ?? d.heading]); if (list.length > 8) list.shift(); };
+  const remember = (list, d) => { list.push([d.t, d.x, d.y, d.z, d.a ?? d.heading, ride(d), d.dir]); if (list.length > 8) list.shift(); };
   const sample = (list, t) => {
     const q = at(list, t); if (!q) return null;
     let a = list[0], b = list[0]; for (const next of list) { b = next; if (next[0] >= t) break; a = next; }
     const u = Math.max(0, Math.min(1, (t - a[0]) / Math.max(1e-3, b[0] - a[0]))), h = a[4] ?? b[4] ?? 0, dh = (b[4] ?? h) - h;
-    return { x: q[1], y: q[2], z: q[3], a: h + Math.atan2(Math.sin(dh), Math.cos(dh)) * u };
+    const before = a[5], after = b[5];
+    let carry = t >= b[0] ? after : before;
+    if (before && after && before.ride === after.ride) {
+      carry = { ...before };
+      for (const k of ['s', 'v', 'slope']) if (Number.isFinite(before[k]) && Number.isFinite(after[k])) carry[k] += (after[k] - before[k]) * u;
+      if (after.branch && t >= after.branchAt) { carry.branch = after.branch; carry.branchAt = after.branchAt; }
+    }
+    return { x: q[1], y: q[2], z: q[3], carry, dir: t >= b[0] ? b[6] : a[6], a: h + Math.atan2(Math.sin(dh), Math.cos(dh)) * u };
   };
   NT.coopFrame = q => {
     const C = H.coop, state = C.state, t = now() - offset - .15, m = W().me;
     state.rafts = [...raftSamples.values()].map(r => ({ ...r.data, ...sample(r.list, t), d: q.room.rafts?.find(d => d.id === r.data.id) })).filter(r => r.d);
     const seat = p => { const r = state.rafts.find(r => r.id === p.raft); if (r) { const s = C.seat(r, p.seat); return { ...s, dir: H.grid.dir(Math.cos(s.heading), Math.sin(s.heading)) }; } };
     for (const p of NT.others(q.id)) {
-      if (p.raft) Object.assign(p, seat(p));
+      if (p.raft) { p.carry = null; Object.assign(p, seat(p)); }
       else if (p.rideS) {
-        const a = sample(p.rideS, t); Object.assign(p, { x: a.x, y: a.y, z: a.z });
+        const a = sample(p.rideS, t); Object.assign(p, { x: a.x, y: a.y, z: a.z, dir: a.dir ?? p.dir, carry: a.carry });
         if (p.rideEnd != null && t >= p.rideEnd) { p.rideS = null; p.rideEnd = null; }
       }
     }
@@ -87,7 +97,7 @@
       const { x, y, z, dir } = attachment; Object.assign(m, { x, y, z, dir }); attachment = state.carry = null; rideSamples.length = 0; return false;
     }
     const p = attachment.raft ? seat(attachment) : sample(rideSamples, t);
-    if (p) { const { x, y, z } = p; Object.assign(m, { x, y, z, dir: p.dir ?? (H.grid ? H.grid.dir(Math.cos(p.a), Math.sin(p.a)) : attachment.dir) }); }
+    if (p) { if (p.carry) state.carry = p.carry; const { x, y, z } = p; Object.assign(m, { x, y, z, dir: attachment.raft ? p.dir : H.grid ? H.grid.dir(Math.cos(p.a), Math.sin(p.a)) : p.dir ?? attachment.dir }); }
     return true;
   };
   NT.onFlag = (k, v = 1) => { if (NT.live) NT.send('flag', { k, v }); };
@@ -120,7 +130,7 @@
       for (const k of ['flags', 'seen', 'floor', 'store', 'life', 'read']) { for (const j in w[k]) delete w[k][j]; } Object.assign(w.flags, d.flags); Object.assign(w.seen, d.seen); Object.assign(w.read, yu && yu.read || {});
       for (const k in base) delete base[k]; for (const k in pend) delete pend[k]; peers.clear(); d.players.forEach(peer);
       Object.assign(w.me, { x: 0, y: 0, z: 0, dir: 0, inv: [], pack: null, lamp: 160, on: 0 }, yu && yu.me || {}); NT.live = NT.used = true;
-      d.room = yu && yu.room && H.get(yu.room) ? yu.room : H.order[0]; d.fresh = !(yu && yu.me);   // the game listens for 'welcome' and enters d.room
+      d.room = yu && yu.room && H.get(yu.room) ? yu.room : d.rest && H.get(d.rest.room) ? d.rest.room : H.order[0]; d.fresh = !(yu && yu.me);   // the game listens for 'welcome' and enters d.room
     },
     here(d) { if (d.room === NT.room) gen = d.carryGen || 0; adopt(d.room, 'floor', d.floor); for (const k in d.stores) adopt(d.room, k, d.stores[k]); life(d.life); emit('floor', d.room); },
     items(d) { const k = d.room + '|' + d.key; if (d.by === NT.id) pend[k] = Math.max(0, (pend[k] || 0) - 1); if (!pend[k]) { adopt(d.room, d.key, d.list); emit('floor', d.room); } },
@@ -136,8 +146,9 @@
     carry(d) {
       if (!H.coop || d.room !== NT.room) return; clock(d.t); gen = d.gen;
       const state = H.coop.state;
+      if (d.changed && (d.ride || d.raft)) rideSamples.length = 0;
       if (d.ride || (!d.raft && attachment?.ride)) remember(rideSamples, d);
-      attachment = d; state.carry = d.ride || d.raft ? d : state.carry;
+      attachment = d; if (d.raft) state.carry = d; else if (d.ride && (d.changed || !state.carry)) state.carry = ride(d);
     },
     holding(d) { if (H.coop && d.room === NT.room) H.coop.state.holding = d.id; },
     split(d) { if (H.coop && d.room === NT.room) H.coop.state.splits[d.id] = d; },

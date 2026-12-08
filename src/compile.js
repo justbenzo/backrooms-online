@@ -20,9 +20,9 @@
     return null;
   };
 
-  // rolling ground: room.hills = [[x, y, radius x, radius y, height], ...]. room.ramps = [[x0, y0, x1, y1, height at the start, at the end], ...], along the long side
+  // rolling ground: room.hills = [[x, y, radius x, radius y, height], ...]. room.ramps = [[x0, y0, x1, y1, height at the start, at the end, step?], ...], along the long side. With a step height it is a flight of stairs
   H.hill = (room, x, y) => { let z = 0; for (const [cx, cy, rx, ry, h] of room.hills || []) { const d = Math.hypot((x - cx) / rx, (y - cy) / ry); if (d < 1) z += h * (.5 + .5 * Math.cos(Math.PI * d)); }
-    for (const [x0, y0, x1, y1, z0, z1] of room.ramps || []) if (x >= x0 && x <= x1 && y >= y0 && y <= y1) z += z0 + (z1 - z0) * (x1 - x0 > y1 - y0 ? (x - x0) / (x1 - x0) : (y - y0) / (y1 - y0)); return Math.round(z * 20) / 20; };
+    for (const [x0, y0, x1, y1, z0, z1, st] of room.ramps || []) if (x >= x0 && x <= x1 && y >= y0 && y <= y1) { const u = (z1 - z0) * (x1 - x0 > y1 - y0 ? (x - x0) / (x1 - x0) : (y - y0) / (y1 - y0)); z += z0 + (st ? Math.sign(u) * Math.ceil(Math.abs(u) / st - 1e-6) * st : u); } return Math.round(z * 20) / 20; };
 
   // geometry + logic only (used by the checker too)
   H.layout = room => {
@@ -53,12 +53,13 @@
       if (!hilly) add(x, y, Math.min(t.z, low) - .05, x + 1, y + 1, t.z, side, { mt: under, floor: 1 });
       else for (let j = 0; j < SUB; j++) for (let i = 0; i < SUB; i++) {
         const a = x + (i + .5) * S8, b = y + (j + .5) * S8, slope = ((hz(a - .25, b) - hz(a + .25, b)) * sun[0] + (hz(a, b - .25) - hz(a, b + .25)) * sun[1]) * 1.1;
-        add(x + i * S8, y + j * S8, Math.min(t.z, low) - .05, x + (i + 1) * S8, y + (j + 1) * S8, t.z + hz(a, b), side, { mt: under, floor: 1, soft: 1, sh: slope });
+        add(x + i * S8, y + j * S8, Math.min(t.z, low) - .05, x + (i + 1) * S8, y + (j + 1) * S8, t.z + hz(a, b), side, { mt: under, floor: 1, ...((room.ramps || []).some(r => r[6] && a >= r[0] && b >= r[1] && a <= r[2] && b <= r[3]) ? {} : { soft: 1, sh: slope }) });
       }
       if (th.tuft && t.t === 'floor' && t.z >= 0) th.tuft(x, y, (a, b, z0, z1, d, m) => add(a, b, t.z + hz(a, b) + z0, a + d, b + d, t.z + hz(a, b) + z1, m, { soft: 1, ghost: 1, noshadow: 1 }));
       if (t.t === 'pillar') add(x + t.in, y + t.in, t.z, x + 1 - t.in, y + 1 - t.in, T, th.wall, { mt: cut, wall: 1 });
       if (t.t === 'half') add(x, y, 0, x + 1, y + 1, 1.1, th.wall, { mt: th.ledge || th.floor, wall: 1 });
     }
+    for (const [x0, y0, z0, x1, y1, z1] of room.blocks || []) add(x0, y0, z0, x1, y1, z1, th.wall, { unseen: 1 });      // stands in the way and throws a shadow, but is drawn by somebody else (the frog)
     const spots = [], entries = { ...(room.entries || {}) };
     (room.props || []).forEach(([name, x, y, o = {}], i) => {
       const p = H.props[name]; if (!p) throw Error(`${room.id}: unknown prop "${name}"`);
@@ -86,6 +87,8 @@
       if (q.id) entries[q.id] = { x: q.spawn[0], y: q.spawn[1], dir: q.dir ?? 0 };
     });
 
+    for (const t of room.tubes || []) H.tubes.posts(t, (x, y) => { const f = at(Math.floor(x), Math.floor(y)); return f.t === 'floor' ? f.z + H.hill(room, x, y) : null; }, add);
+
     const gw = w * SUB, gh = h * SUB, top = new Float32Array(gw * gh), bot = new Float32Array(gw * gh), fz = new Float32Array(gw * gh).fill(-99), solid = new Uint8Array(gw * gh);
     const each = (b, f) => { const x0 = Math.max(0, Math.round(b.x0 * SUB)), x1 = Math.min(gw, Math.max(x0 + 1, Math.round(b.x1 * SUB))), y0 = Math.max(0, Math.round(b.y0 * SUB)), y1 = Math.min(gh, Math.max(y0 + 1, Math.round(b.y1 * SUB))); for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) f(y * gw + x); };
     for (const b of boxes) if (b.o.floor) each(b, i => { fz[i] = b.z1; });
@@ -93,6 +96,7 @@
       if (!b.o.noshadow && !b.o.deco) each(b, i => { if (b.z1 > top[i]) { const join = top[i] > 0 && b.z0 <= top[i] + .02; if (!join) bot[i] = Math.max(0, b.z0); top[i] = b.z1; } });
       if (!b.o.ghost) each(b, i => { const f = fz[i] < -90 ? 0 : fz[i]; if (b.z1 > f + .3 && b.z0 < f + 1.9) solid[i] = 1; });
     }
+    for (const t of room.tubes || []) H.tubes.grid(t, gw, gh, fz, top, bot, solid);
     for (let i = 0; i < solid.length; i++) if (fz[i] < -90 || (wet && fz[i] < th.wz - .64)) solid[i] = 1;
 
     const lights = (room.lights || []).map(([kind, x, y, o = {}], i) => {
@@ -107,7 +111,7 @@
   };
 
   // what a prop or wall item lets you do: look, go somewhere, hold things, take something to work
-  H.spotOf = (p, o) => { const store = o.store === false ? null : p.holds; if (!(o.say || o.to || o.loot || store || o.takes || o.ride || o.sets || o.hold || o.split)) return null; return { ...(o.smooth ? { smooth: o.smooth } : {}), ...(o.hold ? { hold: o.hold, grace: o.grace, alone: o.alone } : {}), ...(o.split ? { split: o.split, fail: o.fail ?? o.split.fail } : {}), ride: o.ride, verb: o.verb, pack: o.pack, sets: o.sets, lasts: o.lasts, down: o.down, label: o.label || p.label, say: o.say, to: o.to, at: o.at, key: o.key, need: o.need, shut: o.shut, oneway: o.oneway, takes: o.takes, flag: o.flag, done: o.done, store: store || (o.loot || o.split ? { cap: 10 } : null), loot: o.loot }; };
+  H.spotOf = (p, o) => { const store = o.store === false ? null : p.holds; if (!(o.say || o.to || o.loot || store || o.takes || o.ride || o.sets || o.hold || o.split)) return null; return { ...(o.smooth ? { smooth: o.smooth } : {}), ...(o.fork ? { fork: o.fork } : {}), ...(o.pace ? { pace: o.pace } : {}), ...(o.hold ? { hold: o.hold, grace: o.grace, alone: o.alone } : {}), ...(o.split ? { split: o.split, fail: o.fail ?? o.split.fail } : {}), ride: o.ride, verb: o.verb, pack: o.pack, sets: o.sets, lasts: o.lasts, down: o.down, label: o.label || p.label, say: o.say, to: o.to, at: o.at, key: o.key, need: o.need, shut: o.shut, oneway: o.oneway, takes: o.takes, flag: o.flag, done: o.done, store: store || (o.loot || o.split ? { cap: 10 } : null), loot: o.loot }; };
 
   H.compile = room => {
     const L = H.layout(room), { w, h, th, boxes, lights, gw, gh, top, bot, fz } = L;
@@ -122,6 +126,7 @@
     };
     const matOf = (b, f) => f === 0 ? b.mt : f === 1 ? b.mx : b.my;
     boxes.forEach((b, bi) => {
+      if (b.o.unseen) return;
       for (let f = 0; f < 3; f++) {
         if (b.o.skin && f !== b.o.ff) continue;
         const zs = f ? [b.z0, b.z1] : [b.z1, b.z1], xs = f === 1 ? [b.x1, b.x1] : [b.x0, b.x1], ys = f === 2 ? [b.y1, b.y1] : [b.y0, b.y1];
@@ -138,9 +143,16 @@
         }
       }
     });
+    const tubes = room.tubes || [], first = boxes.length, round = tubes.length ? H.tubes.draw(tubes, { PW, PH, ox, oy, dep, id, face, pos, first }) : null, nrm = round && new Uint8Array(N * 4), runs = [];   // round things: they bring their own normals
+    if (round) { L.boxes = [...boxes]; for (const t of tubes) boxes.push({ x0: 0, y0: 0, z0: 0, x1: 9, y1: 9, z1: 9, o: { prop: 'tube', tube: t, ghost: 1 } }); }
     const grp = Object.fromEntries(lights.map((l, i) => [l.id, i + 1])), col = new Float32Array(N * 3), wz = th.wz ?? -99; let lost = 0;
     for (let i = 0; i < N; i++) {
       if (id[i] < 0) { pos[i * 4 + 3] = 64; continue; }
+      if (face[i] === 3) {
+        const [nx, ny, nz, s, A, kind, ti] = round.get(i), l = Math.hypot(nx, ny, nz) || 1, n = [nx / l, ny / l, nz / l], z = pos[i * 4 + 2], wet = z < wz - .01, t = tubes[ti]; c.t = H.tubes.build(t).at(s).t;
+        const q = H.tubes.paint(t, n, s, A, kind, c, i % PW, Math.floor(i / PW)); col[i * 3] = q[0]; col[i * 3 + 1] = q[1]; col[i * 3 + 2] = q[2]; for (let k = 0; k < 3; k++) nrm[i * 4 + k] = Math.round(n[k] * 127 + 128);
+        pos[i * 4 + 3] = 3 + (wet ? 4 : 0) + (kind ? 16 : 0); mis[i * 4 + 1] = wet ? 158 : 0; if (c.flow && !wet) runs.push(i, Math.floor(s * 16) & 255, Math.floor(A * 9) & 255, c.flow); continue;
+      }
       const b = boxes[id[i]], f = face[i]; setc(b, f, pos[i * 4], pos[i * 4 + 1], pos[i * 4 + 2]); c.sh = b.o.sh || 0;
       const q = matOf(b, f)(c) || (lost++, [255, 0, 255]); col[i * 3] = q[0]; col[i * 3 + 1] = q[1]; col[i * 3 + 2] = q[2];
       const water = pos[i * 4 + 2] < wz - .01 && !b.o.dry;
@@ -168,7 +180,8 @@
     const inside = (x, y, z) => { const gx = Math.floor(x * SUB), gy = Math.floor(y * SUB); if (gx < 0 || gy < 0 || gx >= gw || gy >= gh) return 0; const j = gy * gw + gx; return (z < top[j] && z > bot[j]) || (fz[j] > -90 && z < fz[j]) ? 1 : 0; };
     for (let i = 0; i < N; i++) {
       if (id[i] < 0) continue; const bo = boxes[id[i]].o, f = bo.soft && !bo.ghost ? 0 : face[i], X = pos[i * 4], Y = pos[i * 4 + 1], Z = pos[i * 4 + 2]; let o = 0;
-      if (!(pos[i * 4 + 3] & 8)) for (const d of dirs) { const [a, b, q] = f === 0 ? d : f === 1 ? [d[2], d[0], d[1]] : [d[0], d[2], d[1]]; for (const r of [.28, .75]) if (inside(X + a * r + (f === 1) * .03, Y + b * r + (f === 2) * .03, Z + q * r + (f === 0) * .03)) { o += r < .5 ? 1 : .6; break; } }
+      if (f === 3) { const n = [0, 1, 2].map(k => (nrm[i * 4 + k] - 128) / 127); for (const d of dirs) { const k = 2 * Math.min(0, d[0] * n[0] + d[1] * n[1] + d[2] * n[2]), v = [d[0] - k * n[0], d[1] - k * n[1], d[2] - k * n[2]]; for (const r of [.28, .75]) if (inside(X + n[0] * .16 + v[0] * r, Y + n[1] * .16 + v[1] * r, Z + n[2] * .16 + v[2] * r)) { o += r < .5 ? 1 : .6; break; } } }
+      else if (!(pos[i * 4 + 3] & 8)) for (const d of dirs) { const [a, b, q] = f === 0 ? d : f === 1 ? [d[2], d[0], d[1]] : [d[0], d[2], d[1]]; for (const r of [.28, .75]) if (inside(X + a * r + (f === 1) * .03, Y + b * r + (f === 2) * .03, Z + q * r + (f === 0) * .03)) { o += r < .5 ? 1 : .6; break; } }
       const k = K[i]; alb[i * 4] = Math.min(255, col[i * 3] * k); alb[i * 4 + 1] = Math.min(255, col[i * 3 + 1] * k); alb[i * 4 + 2] = Math.min(255, col[i * 3 + 2] * k);
       alb[i * 4 + 3] = 255 * Math.max(.25, 1 - 1.05 * o / dirs.length);
     }
@@ -176,12 +189,13 @@
     for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
       const i = y * PW + x; if (id[i] < 0 || !mis[i * 4 + 1]) continue;
       let sd = dep[i]; const uw = pos[i * 4 + 3] & 4; if (uw) sd += 2 * (wz - pos[i * 4 + 2]) / .8;
-      for (let k = 2; k < 150 && y - k >= 0; k++) { const j = i - k * PW; const ray = sd - k / 16; if (id[j] >= 0 && dep[j] >= ray - .02 && dep[j] < ray + .45 && !(uw && (pos[j * 4 + 3] & 4))) {   // past .45 the ray went behind it, not into it
+      for (let k = 2; k < (round ? 250 : 150) && y - k >= 0; k++) { const j = i - k * PW; const ray = sd - k / 16; if (id[j] >= 0 && dep[j] >= ray - .02 && dep[j] < ray + .45 && !(uw && (pos[j * 4 + 3] & 4))) {   // past .45 the ray went behind it, not into it
         if (!(pos[j * 4 + 3] & 8)) mis[i * 4 + 2] = k; break; } }
     }
-    const hg = new Uint8Array(gw * gh * 4); for (let i = 0; i < gw * gh; i++) { hg[i * 4] = Math.min(255, Math.round(top[i] * 50)); hg[i * 4 + 1] = Math.round(bot[i] * 50); hg[i * 4 + 2] = fz[i] < -90 ? 125 : Math.round((fz[i] + 2.5) * 50); hg[i * 4 + 3] = 255; }
+    for (let k = 0; k < runs.length; k += 4) { const i = runs[k] * 4; mis[i + 1] = runs[k + 3] * 255; mis[i + 2] = runs[k + 1]; mis[i + 3] = runs[k + 2]; }      // running water: how strong, how far down, which thread of it
+    const hg = new Uint8Array(gw * gh * 4); for (let i = 0; i < gw * gh; i++) { hg[i * 4] = Math.min(255, Math.round(top[i] * 50)); hg[i * 4 + 1] = Math.round(bot[i] * 50); hg[i * 4 + 2] = fz[i] < -90 ? 125 : Math.min(255, Math.round((fz[i] + 2.5) * 50)); if (fz[i] > 2.6 && top[i] <= fz[i]) { hg[i * 4] = Math.min(255, Math.round(fz[i] * 50)); hg[i * 4 + 1] = 0; } hg[i * 4 + 3] = 255; }
     const bb = [PW, PH, 0, 0]; for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) if (id[y * PW + x] >= 0) { if (x < bb[0]) bb[0] = x; if (x > bb[2]) bb[2] = x; if (y < bb[1]) bb[1] = y; if (y > bb[3]) bb[3] = y; }
     for (let i = 0; i < N; i++) if (id[i] >= 0 && boxes[id[i]].o.spot) pos[i * 4 + 3] += boxes[id[i]].o.spot * 128;
-    return Object.assign(L, { bb, PW, PH, ox, oy, alb, pos, mis, hg, lost });
+    return Object.assign(L, { bb, PW, PH, ox, oy, alb, pos, mis, hg, nrm, lost });
   };
 })(typeof window !== 'undefined' ? window : globalThis);

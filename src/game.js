@@ -1,14 +1,14 @@
 // The game itself: the world's state, walking, using things, the clock and the controls.
 // WASD walks. The cursor does everything else.
 (function (g) {
-  const H = g.HUM, B = H.bag, N = H.grid, D = H.beings, C = H.coop, $ = s => document.querySelector(s), SAVE = 'hum-save';
+  const H = g.HUM, B = H.bag, N = H.grid, D = H.beings, C = H.coop, K = H.riders, $ = s => document.querySelector(s), SAVE = 'hum-save';
   // ---- world state: plain data only, so it can be saved, or owned by a server
   const fresh = () => ({ v: 2, seed: Math.floor(Math.random() * 2 ** 31), room: null, t: 0, me: { x: 0, y: 0, z: 0, dir: 0, inv: [], pack: null, lamp: 160, on: 0 }, seen: {}, read: {}, flags: {}, store: {}, floor: {}, life: {}, play: 0 });
   const CELL = 260, AFK = 180;                        // seconds of light in a battery, and without input before you sit down
   const W = H.state = fresh();
   let Q = null, R, anim = { k: 'idle', f: 0 }, fade = 1, fading = null, cam = [0, 0], stir = 0, near = null, talk = null, flick = {}, stepD = 0, things = [], hover = null, dirty = 0, saved = false, armed = false;
   // mode: open (the opening), menu, play. pose: sitting, hiding or getting up. end: something reached you
-  let mode = 'menu', paused = false, sign = null, vk = 0, pose = null, auto = null, idle = 0, pan = 1, aim = 0, held = false, end = null, chase = null, vt = 0, pw = [], slow = [], ghosts = [], near0 = null, ray0 = [], intro = null, ride = null, mapOn = false; const rays = new Float32Array(N.RAYS * 2);
+  let mode = 'menu', paused = false, sign = null, vk = 0, pose = null, auto = null, idle = 0, pan = 1, aim = 0, held = false, end = null, chase = null, vt = 0, pw = [], slow = [], ghosts = [], near0 = null, ray0 = [], intro = null, ride = null, mapOn = false, paddling = false, drawn = 0, gone = null; const rays = new Float32Array(N.RAYS * 2);
   let resumeRoom, menuNotice;
   const keys = new Set(), joy = { x: 0, y: 0 }, mouse = { x: -99, y: -99 };
 
@@ -19,10 +19,13 @@
 
   H.enter = (id, at, keep) => {
     const was = Q && W.room !== id && !live() ? D.leave(know(), id) : null; if (Q) R.unload(Q);
-    Q = H.compile(H.get(id)); R.load(Q); H.Q = Q; W.room = id; C.enter(Q); const m = W.me;
-    if (!keep || blocked(m.x, m.y)) { const e = (at && (typeof at === 'object' ? at : Q.entries[at])) || Q.room.start || Object.values(Q.entries)[0]; Object.assign(m, { x: e.x, y: e.y, dir: e.dir || 0 }); unstick(); }
+    Q = H.compile(H.get(id)); R.load(Q); H.Q = Q; W.room = id; C.enter(Q); K.enter(Q); const m = W.me;
+    const repaired = keep && C.relocate(Q, m);
+    if (repaired) Object.assign(m, repaired);
+    else if (!keep || blocked(m.x, m.y) || floorZ(m.x, m.y) <= -90) { const e = (at && (typeof at === 'object' ? at : Q.entries[at])) || Q.room.start || Object.values(Q.entries)[0]; Object.assign(m, { x: e.x, y: e.y, dir: e.dir || 0 }); unstick(); }
     m.z = floorZ(m.x, m.y); anim = { k: 'idle', f: 0 }; pose = auto = ride = null; found(id, Q.room); keys.clear(); armed = false; hover = null; aim = N.turn(m.dir); ghosts = []; pw = Q.lights.map(power); slow = [...pw]; near0 = null; ray0 = [];
     if (!W.floor[id]) W.floor[id] = Q.floor.map(([i, x, y, n]) => ({ i, n: n || 1, x, y, ...(H.items[i].cap ? { inv: [] } : {}) }));
+    if (!live()) C.relocateFloor(Q, W.floor[id]);
     lay(); if (live()) H.net.onEnterRoom(id); else D.enter(know()); chase = was && { ...was, x: m.x, y: m.y }; camera(); if (H.ui && mode !== 'open') H.ui.title(Q.room.level, Q.room.name, !W.seen[id]); W.seen[id] = 1; dirty = 1;
     if (mode !== 'open') roomSound();
   };
@@ -103,7 +106,7 @@
     if (s.takes) { if (!F[s.flag] && B.spend(W.me, s.takes)) { F[s.flag] = 1; H.net && H.net.onFlag(s.flag); H.sound && H.sound.power(); say(s.done); } else say(F[s.flag] ? s.done : s.say); return; }
     if (s.need && !F[s.need]) { H.sound && H.sound.rattle(); say(s.shut); return; }
     if (s.key && !F[s.id]) { if (!B.count(W.me, s.key)) { H.sound && H.sound.rattle(); say(s.shut); return; } F[s.id] = 1; H.net && H.net.onFlag(s.id); H.ui.toast(`${H.items[s.key].name} turns`); }
-    if ((!s.ride || s.smooth) && C.use(Q, s)) { pose = auto = null; return; }
+    if ((!s.ride || s.smooth) && C.use(Q, s)) { pose = auto = null; if (s.hold) { C.state.left = null; H.sound && H.sound.rattle(); if (C.state.holding && !W.read[s.id] && s.say) { W.read[s.id] = 1; say(s.say); } } return; }
     if (s.store) { H.sound && H.sound.rustle(); H.ui.bag(true, s.id); return; }
     if (s.sets) { W.flags[s.sets] = s.lasts ? W.t + s.lasts : 1; H.net && H.net.onFlag(s.sets, W.flags[s.sets]); H.sound && H.sound.power(); if (s.say) say(s.say); return; }
     if (s.ride) { const on = () => mount(s); if (s.say && !W.read[s.id]) { W.read[s.id] = 1; say(s.say, on); } else on(); return; }
@@ -113,7 +116,7 @@
   const verb = s => s.pile ? s.pile.i === 'suitcase' ? 'Climb in' : (H.items[s.pile.i].wear && !W.me.pack ? 'Wear' : 'Take') : s.verb || (s.hold ? 'Hold' : s.takes ? 'Look' : s.store ? 'Search' : s.to ? 'Go through' : s.ride ? 'Climb' : 'Look');
   const verbs = s => {
     if (s.pile) { const i = hold('floor').list.indexOf(s.pile); return H.itemVerbs('floor', i, 'near'); }
-    const v = [[verb(s), () => use(s)]]; if (s.store && s.say) v.push(['Look', () => { face(s.x, s.y); W.read[s.id] = 1; say(s.say); }]);
+    const v = [[verb(s), () => use(s)]]; if ((s.store || s.hold || s.smooth) && s.say) v.push(['Look', () => { face(s.x, s.y); W.read[s.id] = 1; say(s.say); }]);
     if (s.takes && !W.flags[s.flag] && B.count(W.me, s.takes)) v[0] = [`Use ${H.items[s.takes].name.toLowerCase()}`, v[0][1]]; return v;
   };
   const label = s => s.pile ? H.items[s.pile.i].name + (s.pile.n > 1 ? ' x' + s.pile.n : '') : H.nameOf(s);
@@ -151,6 +154,19 @@
     m.x = p[0]; m.y = p[1]; m.z = p[2]; if (++ride.k < ride.pts.length) return;
     const wet = Q.th.wz !== undefined && floorZ(m.x, m.y) < Q.th.wz - .05; ride = null; anim = { k: 'idle', f: 0, c: 0 }; unstick(); if (H.sound) wet && ride === null && fall > .2 ? (H.sound.step('water', true), H.sound.step('water', true)) : H.sound.step(Q.th.step, false); if (wet) stir = 1;
   }
+
+  // what the bottom of the screen says while a lever is held, and while what it opened is still open for somebody alone
+  const stays = () => {
+    const c = C.state, T = Q.room.stays, s = c.holding && Q.spots.find(s => s.id === c.holding); if (s) return { text: T ? T[0] : 'Holding. Move to let go', k: 1 };
+    if (c.left && (c.left.until <= vt || !W.flags[c.left.k])) c.left = null; return c.left && T ? { text: T[1], k: (c.left.until - vt) / c.left.all } : null;
+  };
+  // the noise of being carried: water rushing past, louder the faster, hollow inside a closed tube. And what happens at the end of it
+  const flow = (on, dt) => {
+    const c = on && C.state.carry, r = c && c.ride && Q.spots.find(s => s.id === c.ride), down = r && r.down, tube = down ? K.tube(Q, c) : null, S = H.sound;
+    if (down && !gone) S && S.rustle(); if (c && c.branch === 'shut' && gone && gone.branch !== 'shut') { S && S.boing && S.boing(); } if (c && c.branch === 'open' && gone && gone.branch !== 'open') S && S.gulp && S.gulp();
+    if (gone && gone.down && !down) { const wet = Q.th.wz !== undefined && floorZ(W.me.x, W.me.y) < Q.th.wz - .05; if (wet) stir = 1.6; if (S) wet && S.splash ? S.splash(Math.min(1, (gone.v || 3) / 7)) : S.step(Q.th.step, true); }
+    if (S && S.rush) S.rush(down ? Math.min(1, .25 + (c.v || 0) / 8) : 0, !!(tube && tube.closed)); if (c && c.raft && paddling && S && Math.floor(vt * 1.3) !== Math.floor((vt - dt) * 1.3)) S.step('water', false); gone = c ? { down, v: c.v, branch: c.branch } : null;
+  };
 
   // ---- light behaviour
   // lights in some levels fail for a while. Worked out from the clock and the room's name, so it is the same for everyone in that world
@@ -221,13 +237,17 @@
     const free = started && !talk && !pose && !(fading && fading.d < 0), wary = held || H.touch && push > .05 && push < .62 && ghosts.some(b => b.sure > .5), run = !wary && !auto && (on('ShiftLeft', 'ShiftRight') || push > .92);
     let dx = free ? ix + iy : 0, dy = free ? iy - ix : 0;
     if (auto && free) { const p = auto.pts[auto.k], x = p && p[0] - m.x, y = p && p[1] - m.y; if (!p || auto.n++ > 900) sit(auto.p); else if (Math.hypot(x, y) < .07) auto.k++; else { dx = x; dy = y; } }
-    const carried = started && C.frame(Q, dt, dx, dy); if (carried) dx = dy = 0;
+    paddling = Math.hypot(dx, dy) > .01; const carried = started && C.frame(Q, dt, dx, dy); flow(carried, dt); if (carried) dx = dy = 0;
     // where you are looking: the cursor when it matters, otherwise where you are going
     const [fx, fy] = px(m.x, m.y, m.z), seen = ghosts.filter(b => b.sure > .5).sort((a, b) => dist(a) - dist(b))[0]; let want = N.turn(m.dir); if (started && !pose) { if (!H.touch && mouse.x >= 0 && (held || lamp())) { const u = (mouse.x + cam[0] - fx) / H.HW, v = (mouse.y + cam[1] - fy + 18) / H.HH; if (Math.hypot(u, v) > .4) want = Math.atan2(v - u, u + v); } else if (wary && H.touch && seen) want = Math.atan2(seen.y - m.y, seen.x - m.x); }
     aim += Math.atan2(Math.sin(want - aim), Math.cos(want - aim)) * Math.min(1, dt * 11);
     const l = Math.hypot(dx, dy), wade = Q.th.wz !== undefined && m.z < Q.th.wz - .05; let moved = 0, back = 1;
     if (l > .01) { const k = Math.min(auto ? l : 9, (run ? 5.6 : wary ? 1.75 : 3.1) * (wade ? .62 : 1) * dt) / l; moved = move(dx * k, dy * k); if (!wary) m.dir = N.dir(dx, dy); }
-    let drift = 0; if (started && !pose && !carried && Q.room.flows) for (const f of Q.room.flows) if (m.x > f[0] && m.y > f[1] && m.x < f[2] && m.y < f[3]) drift += move(f[4] * dt, f[5] * dt);   // a current carries you, and walking against it is slow
+    let drift = 0;
+    if (started && !pose && !carried && Q.room.flows) {
+      const [x, y] = C.current(Q, m.x, m.y, W.flags, W.t);
+      if (x || y) drift = move(x * dt, y * dt);
+    }
     if (!carried && !pose && started && (wary || l <= .01 && lamp() && !H.touch && !auto)) { const t = N.turn(m.dir); if (N.apart(t, aim) > .5) m.dir = N.dir(Math.cos(aim), Math.sin(aim)); } if (wary && l > .01 && N.apart(Math.atan2(dy, dx), N.turn(m.dir)) > 1.7) back = -1;
     doing.moving = moved > .001; doing.run = doing.moving && run; doing.slow = wary;
     if (pose) {                                       // the six frames of getting up, backwards to sit down
@@ -287,12 +307,11 @@
     const folk = ghosts.filter(b => (b.a ?? 1) * (b.sure || 0) > .03).map(b => { const v = D.look(b, vt), t = b.k === 'smiler' ? 0 : beam(b.x, b.y); return { ...v, x: b.x, y: b.y, z: b.z, foot: px(b.x, b.y, b.z), a: (b.a ?? 1) * b.sure * (b.k === 'smiler' && lamp() && beam(b.x, b.y) > .3 ? .55 : 1), vis: Q.lights.map(l => vis(l, b.x, b.y, Math.max(b.z, 0) + 1.2)), plus: [t * 1.0, t * .94, t * .8].map(q => q * 1.5 + (1 - on) * .02) }; });
     if (live()) for (const o of H.net.others(W.room)) {
       o.sure = Math.max(0, Math.min(1, (o.sure || 0) + (sees(o.x, o.y) ? .3 : -.25))); if (o.sure < .03) continue;
-      const A2 = g.LOOKS[o.look] || g.LOOKS.hazmat, t = beam(o.x, o.y);
-      folk.push({ look: o.look, cell: [(A2[o.anim[0]] || A2.idle)[0] + (o.anim[1] || 0), o.dir], x: o.x, y: o.y, z: o.z, foot: px(o.x, o.y, o.z), a: o.sure, vis: Q.lights.map(l => vis(l, o.x, o.y, Math.max(o.z, 0) + 1.2)), plus: [t, t * .94, t * .8].map(q => q * 1.5), tint: o.tint, name: o.name, col: o.col });
+      const A2 = g.LOOKS[o.look] || g.LOOKS.hazmat, t = beam(o.x, o.y), p = K.pose(Q, o.id, o, vt);
+      folk.push({ look: p ? p.look : o.look, ride: p ? p.ride : 0, cell: p ? p.cell : [(A2[o.anim[0]] || A2.idle)[0] + (o.anim[1] || 0), o.dir], x: o.x, y: o.y, z: o.z + (p ? p.lift : 0), foot: px(o.x, o.y, o.z + (p ? p.lift : 0)), a: o.sure, vis: Q.lights.map(l => vis(l, o.x, o.y, Math.max(o.z, 0) + 1.2)), plus: [t, t * .94, t * .8].map(q => q * 1.5), tint: o.tint, name: o.name, col: o.col });
     }
-    if (C.state.rafts.length && !g.LOOKS.coopPallet) { const { color, normal, ...a } = C.pallet(); g.LOOKS.coopPallet = a; R.addLook('coopPallet', new ImageData(color, a.w, a.h), new ImageData(normal, a.w, a.h)); }
-    for (const r of C.state.rafts) folk.push({ look: 'coopPallet', cell: [0, 0], x: r.x, y: r.y, z: r.z, foot: px(r.x, r.y, r.z), deep: -.2, vis: Q.lights.map(l => vis(l, r.x, r.y, r.z)), plus: [0, 0, 0] });
-    return { cam, t: vt, stir, look: look(), tint: live() ? H.net.tint : null, beast: beast(), hot: hs, hotNear: ok, amb, sight: glow, lc: Q.lights.flatMap((l, i) => l.c.map(c => c * pw[i])), vis: [...vs].slice(0, Q.lights.length), em: [1, ...Array.from({ length: H.MAXL }, (_, i) => pw[i] ?? 0)], hero: [m.x, m.y, m.z], cell: [A[anim.k][0] + (anim.c || 0), m.dir], foot: [fx, fy], fade: end ? 0 : fading && fading.lids ? 1 : fade, lid: fading && fading.lids ? fade * fade * (3 - 2 * fade) : 1,
+    const mine = K.pose(Q, 'me', { look: look(), x: m.x, y: m.y, dir: m.dir, carry: C.state.carry, raft: C.state.carry?.raft, seat: C.state.carry?.seat || 0, busy: C.state.carry?.raft ? paddling : undefined }, vt); folk.push(...K.things(Q, vt, Math.min(.1, Math.max(0, vt - drawn)), m, W.flags, px, (x, y, z) => Q.lights.map(l => vis(l, x, y, z)), C.state.carry?.raft)); drawn = vt;
+    return { cam, t: vt, stir, look: mine ? mine.look : look(), ride: mine ? mine.ride : 0, tint: live() ? H.net.tint : null, beast: beast(), hot: hs, hotNear: ok, amb, sight: glow, lc: Q.lights.flatMap((l, i) => l.c.map(c => c * pw[i])), vis: [...vs].slice(0, Q.lights.length), em: [1, ...Array.from({ length: H.MAXL }, (_, i) => pw[i] ?? 0)], hero: [m.x, m.y, m.z + (mine ? mine.lift : 0)], cell: mine ? mine.cell : [A[anim.k][0] + (anim.c || 0), m.dir], foot: mine ? px(m.x, m.y, m.z + mine.lift) : [fx, fy], fade: end ? 0 : fading && fading.lids ? 1 : fade, lid: fading && fading.lids ? fade * fade * (3 - 2 * fade) : 1,
       rays: near0 ? rays : null, view: [near0 ? (Q.th.view || 0) * vk : 0, aim, 0, 0], torch: [aim, near0 ? k : 0, ...BEAM], folk,
       things: things.filter(t => t.seen !== false).map(t => { const b = beam(t.x, t.y) * .9; return { ...t, sx: t.a - cam[0], sy: t.b - cam[1], hot: t === hover ? (ok ? 2 : 1) : 0, L: [0, 1, 2].map(c => amb[c] * 1.8 + b + (glow ? glow[c] * Math.max(0, 1 - dist(t) / glow[3]) ** 2 : .05) + t.w.reduce((s, w, i) => s + w * pw[i] * Q.lights[i].c[c], 0)) }; }) };
   };
@@ -301,7 +320,7 @@
     if (mode === 'open') { intro.draw(zoom); drawFront({ open: 1, since: intro.t, shown: intro.shown, bars: intro.bars, hold: press.v, nudge: vt - press.at, t: vt }); cursor('point'); return; }
     const frame = frameState(); if (intro.left !== null) intro.draw(zoom); else R.draw(Q, frame); if (!H.ui) return; if (!started || paused) { drawFront({ title: sign >= 0 ? sign : null, bars: intro.bars, pause: paused, saved, where, t: vt }); cursor('point'); return; }
     const s = near && near !== hover && !talk && !fading && !pose && !H.ui.bagOn ? near : null, p = s && (s.pile ? px(s.x, s.y, s.z + .9) : px(s.mx ?? s.x, s.my ?? s.y, s.z)), ok = canUse(hover), m = W.me, left = Math.ceil(m.lamp / 60);
-    H.ui.draw({ names: frame.folk.filter(o => o.name).map(o => ({ name: o.name, col: o.col, x: o.foot[0] - cam[0], y: o.foot[1] - cam[1] - (g.LOOKS[o.look] || g.LOOKS.hazmat).ay + 3, a: o.a * frame.fade })), map: mapOn && { room: W.room, me: [m.x, m.y], t: vt, case: Object.entries(W.floor).flatMap(([r, l]) => l.filter(q => q.i === 'suitcase').map(q => ({ room: r, x: q.x, y: q.y })))[0] }, mark: p && [p[0] - cam[0], p[1] - cam[1]], t: vt, end, rest: !!pose, torch: B.count(m, 'torch') ? { on: m.on, k: m.lamp / CELL, left: m.lamp > 0 ? `about ${left} min left` : 'no battery' } : null, stick: joy.on && { x: joy.ox, y: joy.oy, dx: joy.dx, dy: joy.dy }, tip: hover && { t: label(hover), sub: !ok ? 'Too far away' : hover.to && W.seen[hover.to] ? 'To ' + H.get(hover.to).name.toLowerCase() : verb(hover), off: !ok } }); cursor(H.ui.over() ? 'point' : hover ? (ok ? 'use' : 'far') : 'point');
+    H.ui.draw({ names: frame.folk.filter(o => o.name).map(o => ({ name: o.name, col: o.col, x: o.foot[0] - cam[0], y: o.foot[1] - cam[1] - (g.LOOKS[o.look] || g.LOOKS.hazmat).ay + 3, a: o.a * frame.fade })), map: mapOn && { room: W.room, me: [m.x, m.y], t: vt, case: Object.entries(W.floor).flatMap(([r, l]) => l.filter(q => q.i === 'suitcase').map(q => ({ room: r, x: q.x, y: q.y })))[0] }, mark: p && [p[0] - cam[0], p[1] - cam[1]], t: vt, end, rest: !!pose, torch: B.count(m, 'torch') ? { on: m.on, k: m.lamp / CELL, left: m.lamp > 0 ? `about ${left} min left` : 'no battery' } : null, stays: stays(), stick: joy.on && { x: joy.ox, y: joy.oy, dx: joy.dx, dy: joy.dy }, tip: hover && { t: label(hover), sub: !ok ? 'Too far away' : hover.to && W.seen[hover.to] ? 'To ' + H.get(hover.to).name.toLowerCase() : verb(hover), off: !ok } }); cursor(H.ui.over() ? 'point' : hover ? (ok ? 'use' : 'far') : 'point');
   }
 
   // ---- cursor: drawn at the game's own pixel size
@@ -337,11 +356,15 @@
     const q = new URLSearchParams(location.search), want = q.get('room'), offlinePlay = q.get('offline') === 'play', NT = H.net;
     const show = !offlinePlay && (H.TEST ? q.has('intro') : !want);
     if (NT) NT.on('split', d => {
-      if (d.room !== W.room || mode !== 'play' || end || fading) return;
-      const s = Q.spots.find(s => s.id === d.id); if (!canUse(s)) return;
-      if (d.canPick) H.ui.menu('Split or take?', [['Share', () => C.pick(d.id, 'share')], ['Take', () => C.pick(d.id, 'take')]], Math.max(4, R.VW / 2 - 50), Math.max(4, R.VH / 2 - 25));
-      else if (d.done && d.participant) { if (d.loot.length) H.ui.bag(true, d.id); else H.ui.toast('Empty'); }
-      else if (d.participant) H.ui.toast('Waiting');
+      if (d.room !== W.room || mode !== 'play' || end || fading || !d.participant) return;
+      const s = Q.spots.find(s => s.id === d.id); if (!s) return; const all = s.split.wait ?? 20, two = d.n > 1;
+      if (d.canPick) H.ui.deal({ key: d.id, title: 'Enough for two. Nobody sees what you pick.', left: d.left, all, note: two ? 'They have their hand on it too.' : 'Nobody else has opened it yet.', opts: [['Share', 'Half each. Nothing, if they take it all.', () => C.pick(d.id, 'share')], ['Take it all', 'All of it, if they share. Nothing, if you both take.', () => C.pick(d.id, 'take')]] });
+      else if (!d.done) H.ui.deal({ key: d.id, title: two ? 'You have picked. They have not.' : 'You have picked. Waiting for a second hand.', left: d.left, all });
+      else {
+        const was = H.ui.dealOn; H.ui.deal(null); if (!was && !canUse(s)) return; const open = () => { if (d.loot.length && canUse(s)) H.ui.bag(true, d.id); };
+        if (was && d.how === 'lost') { H.sound && H.sound.splash && H.sound.splash(.6); say('You both pull. The lid comes off in your hands, and all of it goes over the edge into the water.'); }
+        else if (was && d.how === 'robbed') say('You shared. They took all of it.'); else { open(); H.ui.toast({ shared: 'You both shared', all: 'They shared. You took all of it', half: 'Your half' }[was ? d.how : ''] || (d.loot.length ? '' : 'Empty')); }
+      }
     }).on('claim', d => { if (d.room === W.room && !d.got) H.ui.toast('Nothing taken'); });
     H.online = !!NT && !q.has('offline') && (!H.TEST || q.has('net'));
     if (show && H.online) mode = 'open';
@@ -404,7 +427,7 @@
     addEventListener('keydown', e => {
       if ($('#online-name').open || e.metaKey || e.ctrlKey || e.altKey) return; if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault(); if (e.repeat) return; const c = e.code;
       idle = 0; if (['ShiftLeft', 'ShiftRight'].includes(c) && mode !== 'play') return; if (mode === 'open') { H.touch = H.pad = false; if (intro.t !== null) { if (c === 'Space') hush('key'); } else if (['Space', 'Enter', 'NumpadEnter'].includes(c)) H.skip(); return; } if (mode === 'menu' || paused) { if (c === 'KeyN') H.sound && H.sound.mute(); else if (!H.front.key(c) && c === 'Escape' && paused) H.pause(false); return; } if (end) return;
-      if (c === 'KeyN') H.sound && H.sound.mute(); else if (c === 'KeyM') H.mapToggle(); else if (c === 'Tab' || c === 'KeyI') { if (!talk) H.ui.bag(); } else if (c === 'Escape') { if (talk) H.ui.next(); else if (mapOn) mapOn = false; else if (!H.ui.close()) H.pause(true); } else if (c === 'KeyF') H.torch(); else if (c === 'KeyT' && live()) { keys.clear(); const s = prompt('Say something'); if (s) H.net.chat(s); } else if (c === 'KeyC') H.hide(); else if (['KeyE', 'Space', 'Enter'].includes(c)) act(); else keys.add(c);
+      if (H.ui.dealKey(c)) return; if (c === 'KeyN') H.sound && H.sound.mute(); else if (c === 'KeyM') H.mapToggle(); else if (c === 'Tab' || c === 'KeyI') { if (!talk) H.ui.bag(); } else if (c === 'Escape') { if (talk) H.ui.next(); else if (mapOn) mapOn = false; else if (!H.ui.close()) H.pause(true); } else if (c === 'KeyF') H.torch(); else if (c === 'KeyT' && live()) { keys.clear(); const s = prompt('Say something'); if (s) H.net.chat(s); } else if (c === 'KeyC') H.hide(); else if (['KeyE', 'Space', 'Enter'].includes(c)) act(); else keys.add(c);
     });
     addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space') loose('key'); }); const rest = () => { held = false; loose(); keys.clear(); joy.x = joy.y = 0; joy.on = joy.at = null; }; addEventListener('blur', rest); document.addEventListener('visibilitychange', rest); addEventListener('contextmenu', e => e.preventDefault());
     // mouse: left uses, right lists. Touch: drag walks, tap uses, hold lists

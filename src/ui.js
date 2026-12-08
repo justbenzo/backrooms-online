@@ -38,7 +38,7 @@
 
   const INK = '#05060a', BG = '#0d0d16', LINE = '#dcc79c', DIM = '#8f8688', TXT = '#f7e9c4', HI = '#fffbe6', GOLD = '#e9b548', RED = '#de5a42';
   H.UI = (canvas, icons) => {
-    const c = canvas.getContext('2d'); let VW = 1, VH = 1, ttl = null, msg = null, menu = null, toast = null, regs = [], m = { x: -99, y: -99 }, press = null, drag = null, lastRow = null, stirred = 0;
+    const c = canvas.getContext('2d'); let VW = 1, VH = 1, ttl = null, msg = null, menu = null, deal = null, toast = null, regs = [], m = { x: -99, y: -99 }, press = null, drag = null, lastRow = null, stirred = 0;
     const width = (s, k = 1) => { let w = 0; for (const ch of s) w += adv(ch) * k; return w - k; };
     const adv = ch => { if (ch === ' ') return 4; const q = F[ch.charCodeAt(0) - 32]; if (!q) return 6; let a = 5; while (a > 1 && !q[a - 1]) a--; let b = 0; while (b < 4 && !q[b]) b++; return a - b + 1; };
     const text = (s, x, y, col, k = 1, gap = 0) => { c.fillStyle = col; for (const ch of s) { const q = F[ch.charCodeAt(0) - 32]; if (q && ch !== ' ') { let b = 0; while (b < 4 && !q[b]) b++; for (let i = b; i < 5; i++) for (let j = 0; j < 9; j++) if (q[i] >> j & 1) c.fillRect(x + (i - b) * k, y + j * k, k, k); } x += adv(ch) * k + gap; } };
@@ -80,15 +80,18 @@
     }
 
     const U = {
-      pen: { c, text, width, wrap, rect, shade, reg, frame, icon, place, hot: () => { const v = stirred; return v > 0; } }, get W() { return VW; }, get H() { return VH; }, get open() { return !!(menu || bag.on || msg); },
+      pen: { c, text, width, wrap, rect, shade, reg, frame, icon, place, hot: () => { const v = stirred; return v > 0; } }, get W() { return VW; }, get H() { return VH; }, get open() { return !!(menu || deal || bag.on || msg); },
       get bagOn() { return bag.on; }, get talking() { return !!msg; }, get menuOn() { return !!menu; }, regs: () => regs,
       resize(w, h) { VW = w; VH = h; canvas.width = w; canvas.height = h; },
       title(a, b, big) { ttl = { a: a || '', b: b || '', t: 0, big }; },
       say(s, done) { msg = { p: [].concat(s), i: 0, t: 0, done }; menu = null; },
       next() { if (!msg) return false; if (msg.t * 48 < msg.p[msg.i].length) { msg.t = 99; return true; } if (++msg.i < msg.p.length) { msg.t = 0; return true; } const d = msg.done; msg = null; d && d(); return false; },
       toast(s) { toast = { s, t: 0 }; },
-      clear() { msg = menu = toast = ttl = null; U.bag(false); },
+      clear() { msg = menu = deal = toast = ttl = null; U.bag(false); },
       menu(title, list, x = m.x, y = m.y) { menu = list.length ? { title, list, x, y } : null; },
+      // two ways to answer something, with what each one risks. d: { key, title, opts: [[name, what it means, pick]], left, all, note }. Without opts: waiting. null puts it away
+      deal(d) { deal = d && { ...d, sel: deal && deal.key === d.key ? deal.sel : -1 }; if (d) { menu = null; U.bag(false); } }, get dealOn() { return deal; },
+      dealKey(c) { if (!deal || !deal.opts) return false; const k = { Digit1: 0, Digit2: 1 }[c]; if (k !== undefined) { const f = deal.opts[k][2]; f(); return true; } if (['ArrowLeft', 'KeyA'].includes(c)) deal.sel = 0; else if (['ArrowRight', 'KeyD'].includes(c)) deal.sel = 1; else if (['Enter', 'Space', 'KeyE'].includes(c)) { if (deal.sel >= 0) deal.opts[deal.sel][2](); } else return false; return true; },
       bag(on, key) { bag.on = on ?? !bag.on; if (key) { bag.near = key; bag.off.near = 0; } if (!bag.on) { drag = press = null; menu = null; } },
       near: () => bag.near, mine: k => { bag.mine = k; },
       close() { if (menu) { menu = null; return true; } if (bag.on) { U.bag(false); return true; } return false; },
@@ -129,6 +132,14 @@
         if (bag.on) { const hs = H.holds(), w = Math.min(196, Math.floor((VW - 22) / 2)), rows = Math.max(4, Math.min(9, Math.floor((VH - 120) / 18), 1 + Math.max(sel('mine', hs).list.length, sel('near', hs).list.length))); if (!hs.near.some(h => h.key === bag.near)) { bag.near = 'floor'; } if (!hs.mine.some(h => h.key === bag.mine)) bag.mine = 'pockets'; panel('mine', hs, 8, 36, w, rows); panel('near', hs, VW - 8 - w, 36, w, rows); }
         if (s.stick) { const k = s.stick; c.globalAlpha = .5; for (let a = 0; a < 40; a++) rect(Math.round(k.x + Math.cos(a / 20 * Math.PI) * 26), Math.round(k.y + Math.sin(a / 20 * Math.PI) * 26), 2, 2, TXT); rect(Math.round(k.x + k.dx * 26) - 6, Math.round(k.y + k.dy * 26) - 6, 13, 13, TXT); c.globalAlpha = 1; }
         notice();
+        if (s.stays && !msg && !deal) { const w = Math.max(70, width(s.stays.text)), x = Math.round((VW - w) / 2), y = VH - 34; shade(s.stays.text, Math.round((VW - width(s.stays.text)) / 2), y - 12, TXT); rect(x - 1, y - 1, w + 2, 4, INK); rect(x, y, w, 2, '#3a3644'); rect(x, y, Math.ceil(w * s.stays.k), 2, s.stays.k < .25 ? RED : GOLD); }
+        if (deal) {
+          const O = deal.opts, w = Math.min(VW - 16, O ? 300 : 190), bw = Math.floor((w - 27) / 2), N = O ? O.map(o => wrap(o[1], bw - 14)) : [], bh = O ? 24 + Math.max(...N.map(l => l.length)) * 10 : 0, T = wrap(deal.title, w - 24), h = 16 + T.length * 11 + (O ? bh + 8 : 0) + 12 + (deal.note ? 12 : 0), x = Math.round((VW - w) / 2), y = VH - h - 14; let yy = y + 11; frame(x, y, w, h); reg(x, y, w, h, {});
+          T.forEach(l => { text(l, x + Math.round((w - width(l)) / 2), yy, HI); yy += 11; }); yy += 3;
+          if (O) { O.forEach((o, i) => { const bx = x + 9 + i * (bw + 9), on = reg(bx, yy, bw, bh, { hit: o[2] }) || deal.sel === i; frame(bx, yy, bw, bh, on ? GOLD : '#3a3644', on ? '#2a2320' : '#14121b'); text(o[0], bx + 8, yy + 8, on ? HI : GOLD); N[i].forEach((l, k) => text(l, bx + 8, yy + 21 + k * 10, on ? TXT : DIM)); }); yy += bh + 8; }
+          if (deal.note) { text(deal.note, x + Math.round((w - width(deal.note)) / 2), yy, DIM); yy += 12; }
+          if (deal.left !== undefined) { deal.left = Math.max(0, deal.left - dt); rect(x + 9, yy + 2, w - 18, 2, '#2e2a38'); rect(x + 9, yy + 2, Math.ceil((w - 18) * deal.left / deal.all), 2, deal.left < 5 ? RED : GOLD); }
+        }
         if (msg) { msg.t += dt; const w = Math.min(VW - 24, 380), L = wrap(msg.p[msg.i], w - 28), h = L.length * 11 + 19, x = Math.round((VW - w) / 2), y = VH - h - 14; frame(x, y, w, h); let n = Math.floor(msg.t * 48); L.forEach((l, i) => { text(l.slice(0, Math.max(0, n)), x + 14, y + 10 + i * 11, TXT); n -= l.length + 1; }); if (n > 0 && t % 1 < .6) { rect(x + w - 11, y + h - 8, 5, 1, GOLD); rect(x + w - 10, y + h - 7, 3, 1, GOLD); rect(x + w - 9, y + h - 6, 1, 1, GOLD); } }
         if (menu) { const T = menu.title, w = Math.max(64, ...menu.list.map(q => width(q[0]) + 18), T ? width(T) + 16 : 0), h = menu.list.length * 14 + (T ? 16 : 4), x = Math.min(menu.x, VW - w - 4), y = Math.min(menu.y, VH - h - 4); frame(x, y, w, h); if (T) { text(T, x + 7, y + 5, GOLD); rect(x + 4, y + 14, w - 8, 1, '#2e2a38'); } menu.list.forEach((q, i) => { const ry = y + (T ? 15 : 2) + i * 14, on = reg(x + 1, ry, w - 2, 14, { pick: i }); if (on) rect(x + 1, ry, w - 2, 14, '#3a3028'); text(q[0], x + 8, ry + 4, on ? HI : TXT); }); }
         else if (drag) { const l = H.holds(), p = [...l.mine, ...l.near].find(h => h.key === drag.key), q = p && p.list[drag.row]; if (q) icon(H.items[q.i].n, m.x - 8, m.y - 8, .9); }

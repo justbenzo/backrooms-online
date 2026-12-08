@@ -52,6 +52,17 @@
         for (const [d, up, len, type, f, q, g0, f1] of L) { const n = a.createBufferSource(), b = a.createBiquadFilter(), e = a.createGain(), t0 = t + d * (run ? .7 : 1) * k; n.buffer = hiss; n.loop = true; b.type = type; b.frequency.setValueAtTime(f * k, t0); if (f1) b.frequency.linearRampToValueAtTime(f1 * k, t0 + len); b.Q.value = q; e.gain.setValueAtTime(0, t0); e.gain.linearRampToValueAtTime(g0 * v, t0 + up); e.gain.setTargetAtTime(0, t0 + up, (len - up) / 3.5); n.connect(b); b.connect(e); e.connect(pan); n.start(t0, Math.random() * 2); n.stop(t0 + len * 1.6); }
       },
       step(m, run) { S.foot(m, run); },
+      // down a slide: v how fast, closed: inside a tube, where it all goes hollow
+      rush(v, closed) {
+        if (!a) return; if (!S.r) { if (!v) return; const n = a.createBufferSource(), m = a.createBufferSource(), b = a.createBiquadFilter(), c = a.createBiquadFilter(), k = a.createGain(), h = a.createGain(); n.buffer = m.buffer = hiss; n.loop = m.loop = true; m.playbackRate.value = .43; b.type = 'lowpass'; b.frequency.value = 900; b.Q.value = .4; c.type = 'bandpass'; c.frequency.value = 190; c.Q.value = 5; k.gain.value = h.gain.value = 0; n.connect(b); b.connect(k); k.connect(dry); m.connect(c); c.connect(h); h.connect(dry); n.start(); m.start(0, .7); S.r = { b, c, k, h }; }
+        const t = a.currentTime, q = S.r; q.k.gain.setTargetAtTime(v * (closed ? .055 : .10), t, .12); q.h.gain.setTargetAtTime(closed ? v * .55 : 0, t, .09); q.b.frequency.setTargetAtTime((closed ? 420 : 1100) + v * (closed ? 350 : 1500), t, .10); q.c.frequency.setTargetAtTime(150 + v * 90, t, .2);
+      },
+      splash(v) { if (!a) return; const up = x => (x < .05 ? x / .05 : Math.pow(1 - x, 2.2)); S.hit(.9, 420, .5, .55 * (.5 + v * .5), 'lowpass', up); S.hit(.7, 1700, .5, .16 * (.4 + v * .6), 'bandpass', up); for (let i = 0; i < 5; i++) setTimeout(() => S.drop(), 260 + i * 110 + Math.random() * 90); },
+      tone(f0, f1, len, v, type = 'sine', at = 0) { if (!a) return; const t = a.currentTime + at, o = a.createOscillator(), k = a.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); k.gain.setValueAtTime(0, t); k.gain.linearRampToValueAtTime(v, t + .012); k.gain.setTargetAtTime(0, t + len * .4, len / 4); o.connect(k); k.connect(dry); o.start(t); o.stop(t + len * 2); },
+      // the frog: a big hollow jaw on a spring, its lips, its throat
+      jaw(open) { if (open) { S.hit(.55, 240, 6, .30, 'bandpass', x => Math.sin(x * 95) ** 2 * Math.sin(x * Math.PI)); S.tone(88, 132, .5, .06, 'triangle'); } else { S.hit(.20, 190, .9, .75); S.tone(120, 62, .22, .16, 'triangle'); } },
+      boing() { S.hit(.12, 240, .8, .55); S.tone(150, 330, .16, .16); S.tone(320, 170, .34, .10, 'sine', .14); },
+      gulp() { S.tone(260, 92, .16, .20); S.tone(120, 210, .12, .13, 'sine', .17); S.hit(.25, 300, 1.2, .20, 'lowpass'); },
       dread(v) { if (dreadG) dreadG.gain.setTargetAtTime(v * .30, a.currentTime, v > .6 ? .12 : .5); },
       // wooden blocks, and small boots on grass: k is wood, kick, puff or step. v how hard, x where from left to right, -1 to 1
       toy(k, v, x) {

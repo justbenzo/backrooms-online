@@ -11,11 +11,11 @@ precision highp float; precision highp int; precision highp sampler2D;
   const LIGHT = `
 uniform vec4 uLp[NL]; uniform vec4 uLs[NL]; uniform vec3 uLd[NL]; uniform int uN;
 float lit1(int i, vec3 P, vec3 n, vec3 S){
-  vec3 d=S-P; float r2=dot(d,d), r=sqrt(r2); vec3 l=d/r; float nd=n.z>.5?max(dot(n,l),0.):max((dot(n,l)+.22)/1.22,0.);
+  vec3 d=S-P; float r2=dot(d,d), r=sqrt(r2); vec3 l=d/r; float nd=n.z>.99?max(dot(n,l),0.):max((dot(n,l)+.22)/1.22,0.);
   float lobe=dot(uLd[i],uLd[i])<.5?1.:max(dot(-l,uLd[i]),0.); float w=max(1.-pow(r/uLs[i].z,4.),0.);
   return nd*lobe*w*w*uLs[i].w/(r2+.6); }`;
 
-  const BAKE = HEAD + `uniform sampler2D tP,tH; uniform int uBase; uniform vec2 uG; out vec4 o;` + LIGHT + `
+  const BAKE = HEAD + `uniform sampler2D tP,tH,tQ; uniform int uBase; uniform vec2 uG; out vec4 o;` + LIGHT + `
 float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 float vis(vec3 P, vec3 S, float j){
   vec3 d=S-P; float tm=1.; if(d.z>0.) tm=min(1.,(5.1-P.z)/d.z);
@@ -24,13 +24,13 @@ float vis(vec3 P, vec3 S, float j){
     vec3 h=texelFetch(tH,c,0).rgb*5.1; if((q.z<h.r-.01&&q.z>h.g+.01)||q.z<h.b-2.5-.02) return 0.; }
   return 1.; }
 void main(){ ivec2 w=ivec2(gl_FragCoord.xy); vec4 p=texelFetch(tP,w,0); o=vec4(0); int c=int(p.w+.5)&127; if(c>=64||(c&8)>0) return;
-  int f=c&3; vec3 n=f==0?vec3(0,0,1):f==1?vec3(1,0,0):vec3(0,1,0); vec3 P=p.xyz+n*.045; vec4 r=vec4(0);
+  int f=c&3; vec3 n=f==0?vec3(0,0,1):f==1?vec3(1,0,0):vec3(0,1,0); if(f==3) n=normalize(texelFetch(tQ,w,0).xyz*255.-128.); vec3 P=p.xyz+n*(f==3?.16:.045); vec4 r=vec4(0);
   for(int k=0;k<4;k++){ int i=uBase+k; if(i>=uN) break; vec3 L=uLp[i].xyz; if(distance(L,P)>uLs[i].z) continue; float s=0.;
     for(int a=0;a<20;a++){ float q=float(a); vec2 u=vec2(fract(q*.618+hash(vec2(w))),(q+.5)/20.)*2.-1.; vec3 S=L+vec3(u*uLs[i].xy,0.); float e=lit1(i,P,n,S); if(e>.0005) s+=e*vis(P,S,hash(vec2(w)+q)); }
     r[k]=sqrt(clamp(s/20./4.,0.,1.)); } o=r; }`;
 
   const MAIN = HEAD + `uniform sampler2D tA,tP,tM,tL0,tL1,tL2,tL3,tHC,tHN,tR; uniform vec4 uView,uTorch; uniform ivec2 uCam,uRes,uSize; uniform float uT,uWz,uStir; uniform vec3 uLc[NL],uAmb,uVoid,uWater;
-uniform float uVis[NL],uEm[NL+1]; uniform vec3 uHero; uniform ivec4 uCell; uniform ivec2 uSpr; uniform ivec2 uMark; uniform ivec2 uHot; uniform int uSky; uniform vec3 uS0,uS1,uS2; uniform vec4 uSight,uBeast; uniform vec3 uMurk; uniform vec2 uLand; uniform vec3 uTint; out vec4 o;` + LIGHT + `
+uniform float uVis[NL],uEm[NL+1]; uniform vec3 uHero; uniform ivec4 uCell; uniform ivec2 uSpr; uniform ivec2 uMark; uniform ivec2 uHot; uniform int uSky; uniform vec3 uS0,uS1,uS2; uniform vec4 uSight,uBeast; uniform vec3 uMurk; uniform vec2 uLand; uniform vec3 uTint; uniform float uRide; out vec4 o;` + LIGHT + `
 const int B[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);
 float bay(ivec2 w){ return (float(B[(w.x&3)+(w.y&3)*4])+.5)/16.; }
 vec3 lin(vec3 c){ return c*c*(c*.305+.695); }
@@ -53,7 +53,7 @@ float past(vec2 d, int ch){ float a=atan(d.y,d.x)/6.2831853*${H.grid.RAYS}., r=l
 float turned(vec2 d, float aim){ float a=abs(atan(d.y,d.x)-aim); return min(a,abs(6.2831853-a)); }
 float seen(vec2 P){ vec2 d=P-uHero.xy; float r=length(d); if(r<.6) return 1.; float back=1.-smoothstep(1.35,2.05,turned(d,uView.y)); return past(d,0)*(1.-(1.-back)*smoothstep(1.2,3.,r)*.55); }
 vec3 beam(vec3 P, int f){ vec2 d=P.xy-uHero.xy; float r=length(d); if(r>uTorch.z||r<.05) return vec3(0); float a=turned(d,uTorch.x), e=1.-smoothstep(uTorch.w*.62,uTorch.w,a), hot=1.-smoothstep(0.,uTorch.w*.5,a), w=1.-r/uTorch.z; vec2 u=d/r;
-  float nd=f==0?.85:f==1?max(-u.x,0.)+.06:max(-u.y,0.)+.06; return vec3(1.,.94,.80)*uTorch.y*(e*(.75+.8*hot)*w*w*nd*smoothstep(.25,1.3,r)*past(d,P.z>uHero.z+.9?0:1)*3.1+.05*w*w*max(1.-r/2.4,0.)); }
+  float nd=f==0?.85:f==3?.62:f==1?max(-u.x,0.)+.06:max(-u.y,0.)+.06; return vec3(1.,.94,.80)*uTorch.y*(e*(.75+.8*hot)*w*w*nd*smoothstep(.25,1.3,r)*past(d,P.z>uHero.z+.9?0:1)*3.1+.05*w*w*max(1.-r/2.4,0.)); }
 // colour of one baked room pixel, lit. shadow=false for mirror lookups
 vec3 room(ivec2 w, vec2 wob, bool sh){
   vec4 p=texelFetch(tP,w,0); int c=int(p.w+.5)&127; if(c>=64) return uVoid;
@@ -66,7 +66,7 @@ vec3 room(ivec2 w, vec2 wob, bool sh){
   if(uTorch.y>0.) L+=beam(p.xyz,c&3)*a.a;
   if((c&4)>0){ float d=uWz-p.z, cs=caus(p.xy*1.15+p.z*.6); L*=1.+1.6*cs*smoothstep(0.,.35,d); }
   L=band(L,w);
-  int gi=int(m.a*255.+.5); float em=m.r*uEm[gi];
+  int gi=(c&3)==3?0:int(m.a*255.+.5); float em=m.r*uEm[gi];
   return k*L*1.25+k*em*1.9; }
 vec4 spr(ivec2 q){ if(q.x<0||q.y<0||q.x>=uSpr.x||q.y>=uSpr.y) return vec4(0); return texelFetch(tHC,uCell.xy+q,0); }
 vec3 heroCol(ivec2 q, vec4 s, float z, ivec2 w){ if(uTint.r>=0.){ float l=dot(s.rgb,vec3(.299,.587,.114)), d=max(max(s.r,s.g),s.b)-min(min(s.r,s.g),s.b); s.rgb=mix(s.rgb,min(vec3(1),l*uTint*1.1),clamp(d*4.,0.,1.)); } vec3 nc=texelFetch(tHN,uCell.xy+q,0).rgb*2.-1.; vec3 n=normalize(vec3((nc.x+nc.y)*.7071,(nc.y-nc.x)*.7071,nc.z)); vec3 L=uAmb*3.2+.15;
@@ -92,10 +92,12 @@ void main(){
   if(uView.x>0.&&code<64&&(code&8)==0){ float k=(1.-seen(S.xy))*uView.x; k=clamp(k+(bay(w)-.5)*.10*step(.03,k),0.,1.); c=mix(c,mix(vec3(dot(c,vec3(.3,.5,.2))),c,.45)*vec3(.085,.095,.125),k); }
   if(uHot.x>0&&sid==uHot.x){ bool ed=false; for(int k=0;k<4;k++){ ivec2 n=w+ivec2(k==0?1:k==1?-1:0,k==2?1:k==3?-1:0); if(!inb(n)||int(texelFetch(tP,n,0).w+.5)>>7!=sid) ed=true; } if(uHot.y>0) c=ed?vec3(1.,.86,.52):c*1.22+.012; else c=ed?mix(c,vec3(.45,.42,.40),.6):c; }
   // the player, below the surface first
-  float hd=uHero.x+uHero.y, sd=p.x+p.y; bool front=s.a>.5&&(code>=64||hd+.5>sd||(code&3)==0&&sd-hd<1.0&&p.z<=uHero.z+.06);
+  float hd=uHero.x+uHero.y, sd=p.x+p.y; bool front=s.a>.5&&(code>=64||hd+.5>sd||(code&3)==0&&sd-hd<1.0&&p.z<=uHero.z+.06); if(uRide>0.&&s.a>.5&&code<64&&(code&3)==3) front=(code&16)>0?hd+.85>sd:hd-(uRide>1.5?1.5:.45)>sd; if(uRide>1.5&&(code>=64||(code&3)!=3)) s.a=0., front=false;      // on a slide: its near wall hides you, its inside never does
   bool sub=front&&hz<uWz&&uHero.z<uWz-.05;
   if(sub){ ivec2 q2=q+ivec2(int(round(wob.x*.7)),0); vec4 s2=spr(q2); if(s2.a>.5){ vec3 hc=heroCol(q2,s2,hz,w); c=mix(hc*lin(uWater)*2.2,c,.30); } }
-  if(gl>.02&&code<64&&!(sub&&false)){
+  bool tube=(code&3)==3&&code<64; if(tube&&!wet&&gl>.02&&!front){ // water running down a slide: threads of light that travel
+    float ph=m.b*255.-uT*88., la=floor(m.a*255.+.5), a1=hs(vec2(floor(mod(ph+la*37.,256.)/7.),la)), a2=hs(vec2(floor(mod(ph*.62+la*11.,256.)/13.),floor(la/3.)+9.)); c*=1.+gl*(step(.80,a1)*.75+step(.72,a2)*.35-.12); c+=gl*step(.95,a1)*(c+.02)*.9; }
+  if(gl>.02&&code<64&&(!tube||wet)){
     int k=int(m.b*255.+.5); vec3 R=uVoid*.6; ivec2 jw=wet?ivec2(round(wob*vec2(1.1,1.6))):ivec2(0);
     if(k>0){ ivec2 r=w-ivec2(0,k)+jw; if(inb(r)) R=room(r,vec2(0),false); }
     else for(int i=0;i<uN;i++) if(uLd[i].z<-.5){ float t=(uLp[i].z-S.z)/.8; vec2 h=S.xy-t+vec2(wob.x-wob.y,wob.x+wob.y)*.10*float(wet)-uLp[i].xy; vec2 e=smoothstep(uLs[i].xy+.16,uLs[i].xy-.04,abs(h)); R+=uLc[i]*e.x*e.y*(uMurk.x>0.?0.:2.4); }
@@ -105,6 +107,7 @@ void main(){
   }
   if(wet){ int up=int(texelFetch(tP,w-ivec2(0,1),0).w+.5)&127; if((up&4)==0&&up<64) c=mix(c,c*1.6+.05,.6); }
   if(front&&!sub){ c=heroCol(q,s,hz,w); if(uHero.z<uWz-.05&&hz<uWz+.05) c=mix(c,vec3(.45,.80,.78),.45); }
+  else if(s.a>.5&&!front&&uRide>0.&&tube) c=c*.40+heroCol(q,s,hz,w)*.15;      // a shape through the plastic
   else if(s.a>.5&&!front&&((w.x+w.y)&1)==0) c=mix(c,heroCol(q,s,hz,w)+vec3(.01,.02,.025),.62);
   float mx=max(max(c.r,c.g),c.b); c*=(1.+mx*.10)/(1.+mx*.52); c*=1.14; o=vec4(sqrt(clamp(c,0.,1.)),1); }`;
 
@@ -132,12 +135,12 @@ void main(){ ivec2 v=ivec2(int(gl_FragCoord.x),uRes.y-1-int(gl_FragCoord.y)), w=
   ${'float mx=max(max(c.r,c.g),c.b); c*=(1.+mx*.10)/(1.+mx*.52); c*=1.14;'} o=vec4(sqrt(clamp(c,0.,1.)),1); }`;
 
   // anyone else in the room: same sheets and the same light as the player, one quad each. uAt.w fades by dither; uGlow is a thing that gives its own light
-  const FOLK = HEAD + `uniform sampler2D tP,tHC,tC,tN; uniform ivec2 uCam,uRes,uSize,uSpr,uMark; uniform ivec4 uCell,uFc; uniform vec4 uAt,uBox; uniform vec3 uLc[NL],uAmb,uPlus,uWater; uniform float uVis[NL],uWz,uHd,uGlow; uniform vec3 uTint; out vec4 o;` + LIGHT + `
+  const FOLK = HEAD + `uniform sampler2D tP,tHC,tC,tN; uniform ivec2 uCam,uRes,uSize,uSpr,uMark; uniform ivec4 uCell,uFc; uniform vec4 uAt,uBox; uniform vec3 uLc[NL],uAmb,uPlus,uWater; uniform float uVis[NL],uWz,uHd,uGlow; uniform vec3 uTint; uniform float uRide; out vec4 o;` + LIGHT + `
 const int B[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); float bay(ivec2 w){ return (float(B[(w.x&3)+(w.y&3)*4])+.5)/16.; }
 vec3 lin(vec3 c){ return c*c*(c*.305+.695); }
 vec3 band(vec3 L, ivec2 w){ float m=max(max(L.r,L.g),L.b)+1e-5, s=sqrt(m); const float Q=11.; float q=floor(s*Q+.12+.76*bay(w))/Q; return L*(q*q/m); }
-void main(){ ivec2 v=ivec2(int(gl_FragCoord.x),uRes.y-1-int(gl_FragCoord.y)), w=v+uCam, q=v-ivec2(uBox.xy); if(uAt.w<bay(w)) discard; vec4 s=texelFetch(tC,uFc.xy+q,0), p0=vec4(0); bool fl=false;
-  if(w.x>=0&&w.y>=0&&w.x<uSize.x&&w.y<uSize.y){ vec4 p=texelFetch(tP,w,0); int c=int(p.w+.5)&127; fl=c<64&&(c&3)==0; p0=p; if(uGlow>=0.&&c<64&&p.x+p.y>uAt.x+uAt.y+.5&&!(fl&&p.x+p.y<uAt.x+uAt.y+1.&&p.z<=uAt.z+.06)) discard; }
+void main(){ ivec2 v=ivec2(int(gl_FragCoord.x),uRes.y-1-int(gl_FragCoord.y)), w=v+uCam, q=v-ivec2(uBox.xy); if(uAt.w<bay(w)) discard; vec4 s=texelFetch(tC,uFc.xy+q,0), p0=vec4(0); bool fl=false; float dim=1.;
+  if(w.x>=0&&w.y>=0&&w.x<uSize.x&&w.y<uSize.y){ vec4 p=texelFetch(tP,w,0); int c=int(p.w+.5)&127; fl=c<64&&(c&3)==0; p0=p; float at=uAt.x+uAt.y; if(uRide>0.&&uRide<2.5&&c<64&&(c&3)==3){ if((c&16)>0?at+.85<=p.x+p.y:at-(uRide>1.5?1.5:.45)<=p.x+p.y){ if(s.a<.5) discard; dim=.56; } } else if(uRide>1.5&&uRide<2.5) discard;  else if(uGlow>=0.&&c<64&&p.x+p.y>uAt.x+uAt.y+.5&&!(fl&&(uRide>2.5||p.x+p.y<uAt.x+uAt.y+1.)&&p.z<=uAt.z+.06)) discard; }
   ivec2 h=w-uCell.zw; if(uHd>uAt.x+uAt.y&&h.x>=0&&h.y>=0&&h.x<uSpr.x&&h.y<uSpr.y&&texelFetch(tHC,uCell.xy+h,0).a>.5) discard;
   if(uGlow<0.){ if(s.a<.5||!fl||p0.z>uAt.z+.9) discard; o=vec4(.015,.05,.09,-uGlow); return; }   // a shadow: only ever on the ground
   if(s.a<.5){ if(uGlow>0.||!fl||uAt.z<uWz) discard; vec2 e=(vec2(q)-vec2(uMark))/vec2(9.5,4.6); float d=dot(e,e); if(d>1.||(1.-d)*1.4<bay(w)) discard; o=vec4(0,0,0,.36); return; }
@@ -146,7 +149,7 @@ void main(){ ivec2 v=ivec2(int(gl_FragCoord.x),uRes.y-1-int(gl_FragCoord.y)), w=
   vec3 nc=texelFetch(tN,uFc.xy+q,0).rgb*2.-1., n=normalize(vec3((nc.x+nc.y)*.7071,(nc.y-nc.x)*.7071,nc.z)), L=uAmb*2.2+uPlus, P=vec3(uAt.xy,uAt.z+1.3);
   for(int i=0;i<uN;i++){ vec3 d=uLp[i].xyz-P; float r2=dot(d,d), r=sqrt(r2); vec3 u=d/r; float lobe=dot(uLd[i],uLd[i])<.5?1.:max(dot(-u,uLd[i]),0.), wd=max(1.-pow(r/uLs[i].z,4.),0.); L+=uLc[i]*uVis[i]*lobe*wd*wd*uLs[i].w/(r2+1.6)*(.62+.70*max(dot(n,u)*.8+.2,0.))*1.05; }
   vec3 c=lin(s.rgb)*band(min(L,vec3(1.7)),w)*1.25; float z=uAt.z+float(uMark.y-q.y)/20.; if(uAt.z<uWz&&z<uWz) c=mix(c,c*uWater*2.4+uWater*.02,.75);
-  float mx=max(max(c.r,c.g),c.b); c*=(1.+mx*.10)/(1.+mx*.52); c*=1.14; o=vec4(sqrt(clamp(c,0.,1.)),1); }`;
+  if(dim<1.) c*=.12; float mx=max(max(c.r,c.g),c.b); c*=(1.+mx*.10)/(1.+mx*.52); c*=1.14; o=vec4(sqrt(clamp(c,0.,1.)),dim); }`;
 
   H.Renderer = function (canvas) {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: !!H.TEST }); if (!gl) return null;
@@ -167,10 +170,10 @@ void main(){ ivec2 v=ivec2(int(gl_FragCoord.x),uRes.y-1-int(gl_FragCoord.y)), w=
     R.resize = (w, h, s) => { canvas.width = w * s; canvas.height = h * s; for (const l of lenses.values()) for (const k in l) { gl.deleteTexture(l[k].t); gl.deleteFramebuffer(l[k].f); } lenses.clear(); R.lens(w, h, s); };
     const lu = (pr, q) => { const n = q.lights.length; gl.uniform1i(pr.u.uN, n); if (!n) return; gl.uniform4fv(pr.u.uLp, q.lights.flatMap(l => [l.x, l.y, l.z, l.under ? 1 : 0])); gl.uniform4fv(pr.u.uLs, q.lights.flatMap(l => [l.s[0], l.s[1], l.r, l.k])); gl.uniform3fv(pr.u.uLd, q.lights.flatMap(l => l.dir)); };
     R.load = q => {
-      const t = { tA: t8(q.PW, q.PH, q.alb), tP: tex(q.PW, q.PH, gl.RGBA32F, gl.RGBA, gl.FLOAT, q.pos), tM: t8(q.PW, q.PH, q.mis) }, tH = t8(q.gw, q.gh, q.hg);
+      const t = { tA: t8(q.PW, q.PH, q.alb), tP: tex(q.PW, q.PH, gl.RGBA32F, gl.RGBA, gl.FLOAT, q.pos), tM: t8(q.PW, q.PH, q.mis) }, tH = t8(q.gw, q.gh, q.hg), tQ = q.nrm ? t8(q.PW, q.PH, q.nrm) : t8(1, 1, new Uint8Array(4));
       gl.useProgram(bake.p); lu(bake, q); gl.uniform2f(bake.u.uG, q.gw, q.gh); gl.viewport(0, 0, q.PW, q.PH);
-      for (let i = 0; i < 4; i++) { const x = t8(q.PW, q.PH, null), f = fbo(x); t['tL' + i] = x; bind(bake, { tP: t.tP, tH }); gl.uniform1i(bake.u.uBase, i * 4); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.deleteFramebuffer(f); }
-      gl.deleteTexture(tH); q.gpu = t; q.alb = q.mis = q.hg = null;
+      for (let i = 0; i < 4; i++) { const x = t8(q.PW, q.PH, null), f = fbo(x); t['tL' + i] = x; bind(bake, { tP: t.tP, tH, tQ }); gl.uniform1i(bake.u.uBase, i * 4); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.deleteFramebuffer(f); }
+      gl.deleteTexture(tH); gl.deleteTexture(tQ); q.gpu = t; q.alb = q.mis = q.hg = q.nrm = null;
     };
     R.unload = q => { if (q && q.gpu) { for (const k in q.gpu) gl.deleteTexture(q.gpu[k]); q.gpu = null; } };
     R.draw = (q, s) => {
@@ -178,12 +181,12 @@ void main(){ ivec2 v=ivec2(int(gl_FragCoord.x),uRes.y-1-int(gl_FragCoord.y)), w=
       gl.uniform2i(u.uCam, s.cam[0], s.cam[1]); gl.uniform2i(u.uRes, VW, VH); gl.uniform2i(u.uSize, q.PW, q.PH); gl.uniform1f(u.uT, s.t); gl.uniform1f(u.uWz, q.th.wz ?? -99); gl.uniform1f(u.uStir, s.stir);
       if (s.lc.length) { gl.uniform3fv(u.uLc, s.lc); gl.uniform1fv(u.uVis, s.vis); } gl.uniform1fv(u.uEm, s.em); const amb = s.amb || q.th.amb; gl.uniform3fv(u.uAmb, amb); gl.uniform3fv(u.uVoid, q.th.void.map(x => (x / 255) ** 2)); gl.uniform3fv(u.uWater, q.th.water || [0, 0, 0]);
       const K = q.th.sky, lin = c => c.map(x => (x / 255) ** 2); gl.uniform1i(u.uSky, K ? K.kind : 0); if (K) { gl.uniform3fv(u.uS0, lin(K.top)); gl.uniform3fv(u.uS1, lin(K.low)); gl.uniform3fv(u.uS2, lin(K.cloud)); } gl.uniform4f(u.uSight, ...(s.sight || q.th.sight || [0, 0, 0, 0])); gl.uniform3f(u.uMurk, q.th.murk ? 1 : 0, s.beast ? s.beast[4] : 0, 2.6); gl.uniform2f(u.uLand, q.w, q.h); gl.uniform4f(u.uBeast, ...(s.beast || [0, 0, 1, 0]).slice(0, 4)); gl.uniform2i(u.uHot, s.hot || 0, s.hotNear ? 1 : 0);
-      const cell = [s.cell[0] * A.w, s.cell[1] * A.h, s.foot[0] - A.ax, s.foot[1] - A.ay]; gl.uniform3fv(u.uHero, s.hero); gl.uniform3fv(u.uTint, s.tint || [-1, 0, 0]); gl.uniform4i(u.uCell, ...cell); gl.uniform2i(u.uSpr, A.w, A.h); gl.uniform2i(u.uMark, A.ax, A.ay); gl.drawArrays(gl.TRIANGLES, 0, 3);
-      const rest = [...(icons && s.things || []), ...(s.folk || [])].sort((a, b) => !!b.shade - !!a.shade || (a.x + a.y) - (b.x + b.y)); let on = null;
+      const cell = [s.cell[0] * A.w, s.cell[1] * A.h, s.foot[0] - A.ax, s.foot[1] - A.ay]; gl.uniform3fv(u.uHero, s.hero); gl.uniform3fv(u.uTint, s.tint || [-1, 0, 0]); gl.uniform1f(u.uRide, s.ride || 0); gl.uniform4i(u.uCell, ...cell); gl.uniform2i(u.uSpr, A.w, A.h); gl.uniform2i(u.uMark, A.ax, A.ay); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const rest = [...(icons && s.things || []), ...(s.folk || [])].sort((a, b) => !!b.shade - !!a.shade || (a.x + a.y + (a.sort || 0)) - (b.x + b.y + (b.sort || 0))); let on = null;
       if (rest.length) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); }
       for (const t of rest) {                          // furthest first, so whoever is nearer covers whoever is behind
         const pr = t.look ? folk : spr, v = pr.u; if (pr !== on) { on = pr; gl.useProgram(pr.p); gl.uniform2i(v.uCam, s.cam[0], s.cam[1]); gl.uniform2i(v.uRes, VW, VH); gl.uniform2i(v.uSize, q.PW, q.PH); gl.uniform2i(v.uSpr, A.w, A.h); gl.uniform4i(v.uCell, ...cell); gl.uniform2f(v.uView, VW, VH); gl.uniform1f(v.uWz, q.th.wz ?? -99); gl.uniform3fv(v.uWater, (q.th.water || [0, 0, 0]).map(x => x * x)); gl.uniform1f(v.uHd, s.hero[0] + s.hero[1]); if (pr === folk) { lu(folk, q); gl.uniform3fv(v.uAmb, amb); if (s.lc.length) gl.uniform3fv(v.uLc, s.lc); } }
-        if (t.look) { const K = g.LOOKS[t.look], im = hero[t.look]; bind(folk, { tP: q.gpu.tP, tHC: hc.c, tC: im.c, tN: im.n }); gl.uniform4f(v.uBox, t.foot[0] - K.ax - s.cam[0], t.foot[1] - K.ay - s.cam[1], K.w, K.h); gl.uniform2i(v.uMark, K.cast ? -999 : K.ax, K.ay); gl.uniform4i(v.uFc, t.cell[0] * K.w, t.cell[1] * K.h, K.w, K.h); gl.uniform4f(v.uAt, t.x + (t.deep || 0), t.y + (t.deep || 0), t.z, t.a ?? 1); if (t.vis && t.vis.length) gl.uniform1fv(v.uVis, t.vis); gl.uniform3fv(v.uPlus, t.plus || [0, 0, 0]); gl.uniform1f(v.uGlow, t.shade ? -t.shade : t.glow || 0); gl.uniform3fv(v.uTint, t.tint || [-1, 0, 0]); }
+        if (t.look) { const K = g.LOOKS[t.look], im = hero[t.look]; gl.uniform1f(v.uHd, t.hd ?? s.hero[0] + s.hero[1]); gl.uniform1f(v.uRide, t.ride || 0); bind(folk, { tP: q.gpu.tP, tHC: hc.c, tC: im.c, tN: im.n }); gl.uniform4f(v.uBox, t.foot[0] - K.ax - s.cam[0], t.foot[1] - K.ay - s.cam[1], K.w, K.h); gl.uniform2i(v.uMark, K.cast ? -999 : K.ax, K.ay); gl.uniform4i(v.uFc, t.cell[0] * K.w, t.cell[1] * K.h, K.w, K.h); gl.uniform4f(v.uAt, t.x + (t.deep || 0), t.y + (t.deep || 0), t.z, t.a ?? 1); if (t.vis && t.vis.length) gl.uniform1fv(v.uVis, t.vis); gl.uniform3fv(v.uPlus, t.plus || [0, 0, 0]); gl.uniform1f(v.uGlow, t.shade ? -t.shade : t.glow || 0); gl.uniform3fv(v.uTint, t.tint || [-1, 0, 0]); }
         else { bind(spr, { tP: q.gpu.tP, tHC: hc.c, tI: icons }); gl.uniform4f(v.uBox, t.sx - 1, t.sy - 1, 18, 18); gl.uniform4f(v.uAt, t.x, t.y, t.z, 0); gl.uniform3i(v.uIcon, t.icon % 16, t.icon >> 4, t.hot || 0); gl.uniform3fv(v.uL, t.L); }
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
