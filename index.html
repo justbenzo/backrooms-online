@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backrooms Online</title>
+<meta name="claude:search" content="Backrooms Online is an isometric pixel-art exploration game set in the Backrooms. You walk a yellow hazmat suit through connected levels: endless wallpapered halls, a concrete loading bay, brick service tunnels, an abandoned office, a red and gold hotel, white-tiled poolrooms, a black ocean, lawns in the sky and half-buried desert rooms. Walk with WASD; click to search containers, open doors and manage a backpack. A flashlight, rooms that go dark where you cannot see, and two entities from the wiki: Smilers and Skin-Stealers. Progress is saved in the browser. Liminal space, poolrooms, grassrooms, survival, Project Zomboid style controls.">
+<style>
+  html, body { margin: 0; height: 100%; background: #05060a; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { position: fixed; left: 0; top: 0; image-rendering: pixelated; cursor: crosshair; }
+  #ui { pointer-events: none; }
+  #fail { position: fixed; inset: 0; display: grid; place-items: center; color: #e4dac6; font: 16px/1.5 ui-monospace, Menlo, monospace; text-align: center; padding: 2rem; }
+  #fail[hidden] { display: none; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas><canvas id="ui"></canvas>
+<p id="fail" hidden>This needs WebGL 2, which this browser has turned off or does not support.</p>
+<script src="assets/hazmat.js"></script>
+<script src="assets/hazmat_pack.js"></script>
+<script src="assets/stealer.js"></script>
+<script src="src/core.js"></script>
+<script src="src/materials.js"></script>
+<script src="src/themes.js"></script>
+<script src="src/props.js"></script>
+<script src="src/compile.js"></script>
+<script src="src/items.js"></script>
+<script src="src/bag.js"></script>
+<script src="src/rules.js"></script>
+<script src="src/gen.js"></script>
+<script src="src/gen37.js"></script>
+<script src="src/path.js"></script>
+<script src="src/beings.js"></script>
+<script src="src/figures.js"></script>
+<script src="src/render.js"></script>
+<script src="src/ui.js"></script>
+<script src="src/map.js"></script>
+<script src="src/menu.js"></script>
+<script src="src/intro.js"></script>
+<script src="src/sound.js"></script>
+<!-- rooms: the first one listed is where the game starts -->
+<script src="rooms/l0-threshold.js"></script>
+<script src="rooms/l0-arches.js"></script>
+<script src="rooms/l1-bay.js"></script>
+<script src="rooms/l1-store.js"></script>
+<script src="rooms/l2-pipes.js"></script>
+<script src="rooms/l2-boiler.js"></script>
+<script src="rooms/l7-sea.js"></script>
+<script src="rooms/l37-hall.js"></script>
+<script src="rooms/l37-nook.js"></script>
+<script src="rooms/l37-gallery.js"></script>
+<script src="rooms/l37-pit.js"></script>
+<script src="rooms/l4-floor.js"></script>
+<script src="rooms/l5-hall.js"></script>
+<script src="rooms/grass-house.js"></script>
+<script src="rooms/grass-doors.js"></script>
+<script src="rooms/sand-rooms.js"></script>
+<script src="rooms/sand-dunes.js"></script>
+<script src="rooms/hub-road.js"></script>
+<script src="rooms/case-inside.js"></script>
+<script src="rooms/_catalogue.js"></script>
+<script src="rooms/_catalogue2.js"></script>
+<script src="src/game.js"></script>
+<script>HUM.TEST = /[?&]test/.test(location.search); HUM.boot();</script>
+</body>
+</html>
