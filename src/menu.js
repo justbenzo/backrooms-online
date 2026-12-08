@@ -1,14 +1,14 @@
 // The front of the game: the studio card, the sign that lights up, and the menu. The same menu opens with Esc.
 // Letters are glass tubes: strokes on a grid ten units tall, drawn at the game's own pixel size.
 (function (g) {
-  const H = g.HUM, GAME = 'BACKROOMS', SUB = 'ONLINE', STUDIO = 'benzo games', KEEP = 'hum-set';
+  const H = g.HUM, GAME = 'BACKROOMS', SUB = 'ONLINE', KEEP = 'hum-set';
   const arc = (x, y, a, b, f, t) => { const n = Math.max(4, Math.ceil(Math.abs(t - f) / 14)), o = []; for (let i = 0; i <= n; i++) { const q = (f + (t - f) * i / n) * Math.PI / 180; o.push([x + Math.cos(q) * a, y + Math.sin(q) * b]); } return o; };
   const ring = (x, y, a, b) => arc(x, y, a, b, 0, 360), bowl = ring(3, 6.5, 3, 3.5);
   const GLYPH = {
     B: [6.8, [[0, 0], [0, 10]], [[0, 0], [4, 0], ...arc(4, 2.4, 2.3, 2.4, -90, 90), [0, 4.8]], [[4, 4.8], ...arc(4.1, 7.4, 2.7, 2.6, -90, 90), [0, 10]]], A: [7.2, [[0, 10], [3.6, 0], [7.2, 10]], [[1.3, 6.6], [5.9, 6.6]]], C: [6.4, arc(3.8, 5, 3.8, 5, -48, -312)],
     K: [6.6, [[0, 0], [0, 10]], [[6.2, 0], [0, 6]], [[2.3, 3.9], [6.6, 10]]], R: [6.8, [[0, 10], [0, 0], [4, 0], ...arc(4, 2.7, 2.6, 2.7, -90, 90), [0, 5.4]], [[3.4, 5.4], [6.8, 10]]], O: [7.6, ring(3.8, 5, 3.8, 5)], M: [8, [[0, 10], [0, 0], [4, 6.4], [8, 0], [8, 10]]],
     S: [6.4, [...arc(3.3, 2.6, 3, 2.6, -25, -270), ...arc(3.2, 7.55, 3.2, 2.45, -90, 155)]], N: [6.6, [[0, 10], [0, 0], [6.6, 10], [6.6, 0]]], L: [5.4, [[0, 0], [0, 10], [5.4, 10]]], I: [.1, [[0, 0], [0, 10]]], E: [5.6, [[5.6, 0], [0, 0], [0, 10], [5.6, 10]], [[0, 4.9], [4.6, 4.9]]],
-    b: [6, [[0, 0], [0, 10]], bowl], e: [6, [[.1, 6.3], [6, 6.3], ...arc(3, 6.5, 3, 3.5, -4, -310)]], n: [5.6, [[0, 3], [0, 10]], [...arc(2.8, 6, 2.8, 3, 180, 360), [5.6, 10]]], z: [5.4, [[.1, 3.1], [5.2, 3.1], [0, 10], [5.4, 10]]], o: [6, bowl],
+    b: [6, [[0, 0], [0, 10]], bowl], e: [6, [[.1, 6.3], [6, 6.3], ...arc(3, 6.5, 3, 3.5, -4, -310)]], n: [5.6, [[0, 3], [0, 10]], [...arc(2.8, 6, 2.8, 3, 180, 360), [5.6, 10]]], z: [5.4, [[.1, 3.1], [5.2, 3.1], [0, 10], [5.4, 10]]], o: [6, bowl], y: [6, [[0, 3], [3, 9.8]], [[6, 3], [3, 9.8], [1.2, 12.8]]],
     g: [6, bowl, [[6, 3], [6, 10.6], ...arc(3, 10.6, 3, 2.6, 0, 155)]], a: [6, bowl, [[6, 3], [6, 10]]], m: [8.8, [[0, 3], [0, 10]], [...arc(2.2, 5.5, 2.2, 2.5, 180, 360), [4.4, 10]], [[4.4, 5.5], ...arc(6.6, 5.5, 2.2, 2.5, 180, 360), [8.8, 10]]], s: [5, [...arc(2.6, 4.75, 2.3, 1.75, -25, -270), ...arc(2.5, 8.25, 2.5, 1.75, -90, 155)]], ' ': [3.4]
   };
   const gap = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t); };
@@ -20,7 +20,7 @@
 
   const HELP = () => H.touch ? [['Drag', 'walk, further to run'], ['Tap', 'use, take, open'], ['Hold', 'everything else you can do with it'], ['Top left', 'bag, map, flashlight, hide, sound, menu'], ['Walk slowly', 'you keep your eyes on whatever is there']]
     : [['W A S D', 'walk'], ['Shift', 'run. It is loud'], ['Left click', 'use, take, open'], ['Right click', 'everything else you can do with it'], ['Hold right', 'face the cursor and walk slowly'], ['F', 'flashlight'], ['C', 'sit down, or hide'], ['Tab', 'bag'], ['M', 'map'], ['N', 'sound'], ['Esc', 'this menu']];
-  const CREDITS = ['#benzo games', 'Game, music and direction', '', '#Adapted from The Backrooms Wiki', 'backrooms-wiki.wikidot.com', 'Released under CC BY-SA 3.0, as the wiki is', '', 'Level 0: u/Deveyerr, DivineAtlas, Robert Goerman, DrAkimoto', 'Level 1: Praetor3005, DivineAtlas, u/ThePizzaEater1000, etoisle, EnderMitten', 'Level 2: u/M654z, 1000dumplings, Boring Talking', 'Level 4: u/M654zy', 'Level 5: Discord13, Stretchsterz, ratscrapz', 'Level 7: u/Bart0nius, u/M654z', 'Level 37: egglord, Sariastuff', 'Entity 3, Smilers: Palico22, Stretchsterz', 'Entity 10, Skin-Stealers: AndromedaMapping1, 1000dumplings', '', 'Full list with links in CREDITS.md'];
+  const CREDITS = ['#benzo games', 'Game, music and direction', 'Ballroom (hotel) — benzo', '', '#Adapted from The Backrooms Wiki', 'backrooms-wiki.wikidot.com', 'Released under CC BY-SA 3.0, as the wiki is', '', 'Level 0: u/Deveyerr, DivineAtlas, Robert Goerman, DrAkimoto', 'Level 1: Praetor3005, DivineAtlas, u/ThePizzaEater1000, etoisle, EnderMitten', 'Level 2: u/M654z, 1000dumplings, Boring Talking', 'Level 4: u/M654zy', 'Level 5: Discord13, Stretchsterz, ratscrapz', 'Level 7: u/Bart0nius, u/M654z', 'Level 37: egglord, Sariastuff', 'Entity 3, Smilers: Palico22, Stretchsterz', 'Entity 10, Skin-Stealers: AndromedaMapping1, 1000dumplings', '', 'Full list with links in CREDITS.md'];
 
   H.set = { music: 7, fx: 7, skip: 0 };
   H.loadSet = () => { if (H.TEST && !H.TEST_SAVE) return; try { Object.assign(H.set, JSON.parse(localStorage.getItem(KEEP)) || {}); } catch (e) { } };
@@ -44,6 +44,59 @@
     dialog.addEventListener('submit', e => { if (e.submitter && e.submitter.value === 'cancel') return; e.preventDefault(); changeOnline(); });
     const word = (s, x, y, k, r, gapk, state) => { let i = 0; for (const ch of s) { const on = state(i), im = letter(ch, k, r, on ? 'on' : 'off', on ? LIT : OFF); if (on !== null) c.drawImage(im, Math.round(x) - PAD, Math.round(y) - PAD); x += (GLYPH[ch][0] + gapk) * k; i++; } };
     const wide = (s, k, gapk) => [...s].reduce((a, ch) => a + (GLYPH[ch][0] + gapk) * k, -gapk * k);
+    const clamp = v => Math.max(0, Math.min(1, v)), smooth = v => { const q = clamp(v); return q * q * (3 - 2 * q); };
+    const pixels = (w, h, paint) => {
+      const im = document.createElement('canvas'); im.width = w; im.height = h; const ctx = im.getContext('2d'), data = ctx.createImageData(w, h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const col = paint(x, y); if (col) { const i = (x + y * w) * 4; data.data.set(col, i); data.data[i + 3] = 255; } }
+      ctx.putImageData(data, 0, 0); return im;
+    };
+    const puff = (w, h, lobes) => {
+      const tones = [[139, 179, 186], [177, 202, 205], [209, 222, 218], [233, 238, 230], [249, 248, 236]];
+      return pixels(w, h, (x, y) => {
+        let body = -1, light = -1; const d = H.bayer(x, y) - .5;
+        for (const [cx, cy, rx, ry] of lobes) {
+          const u = (x - cx) / rx, v = (y - cy) / ry, n = 1 - u * u - v * v;
+          body = Math.max(body, n); light = Math.max(light, n - v * 1.25 - u * .28);
+        }
+        return body + d * .15 > 0 ? tones[Math.round(clamp(.24 + light * .61 + d * .23) * 4)] : null;
+      });
+    };
+    let sky, clouds, vox;
+    const studio = (t, len, w, h, over) => {
+      if (!over) {
+      if (!sky || sky.height !== h) sky = pixels(128, h, (x, y) => {
+        const p = Math.floor((y / h * 5 + H.bayer(x, y)) * .99), n = Math.floor(H.hash(x, y, 31) * 7) - 3;
+        return [28 + p * 6 + n, 133 + p * 8 + n, 142 + p * 6 + n];
+      });
+      clouds ??= [
+        puff(330, 140, [[44, 96, 37, 21], [87, 79, 47, 33], [140, 61, 49, 49], [190, 76, 51, 40], [243, 91, 56, 29], [286, 103, 37, 17]]),
+        puff(300, 126, [[42, 89, 38, 22], [82, 82, 45, 31], [133, 60, 43, 46], [177, 63, 39, 35], [211, 83, 47, 28], [251, 96, 38, 16]])
+      ];
+      c.imageSmoothingEnabled = false; for (let x = 0; x < w; x += sky.width) c.drawImage(sky, x, 0);
+      for (const [i, x, y, size, speed] of [[1, .71, .055, .58, 4], [0, -.16, .28, .75, 6], [0, .57, .56, 1.15, 8], [1, -.26, .72, 1.35, 10]]) {
+        const kk = Math.min(w / 640, h / 360), im = clouds[i], z = kk * size; c.drawImage(im, Math.round(x * w - t * speed * kk), Math.round(y * h), Math.round(im.width * z), Math.round(im.height * z));
+      }
+      }
+      // Biplane, isometric: a little voxel model (a = along the nose, b = across the wings, z = up), nose to the upper right
+      if (!vox) { vox = []; const box = (a0, a1, b0, b1, z0, z1, col) => { for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) for (let z = z0; z <= z1; z++) vox.push([a, b, z, col]); };
+        box(0, 17, -1, 1, 2, 4, 1); box(17, 18, -1, 1, 2, 4, 2); box(7, 9, -1, 1, 5, 5, 3); box(0, 3, -4, 4, 4, 4, 1); box(0, 2, 0, 0, 5, 8, 2);
+        box(10, 14, -12, 12, 1, 1, 1); box(10, 14, -12, 12, 7, 7, 2); for (const y of [-8, 8]) box(12, 12, y, y, 2, 6, 3); box(13, 13, -1, 1, 5, 6, 3); for (const y of [-3, 3]) box(14, 14, y, y, -1, 0, 3);
+        vox.sort((p, q) => (p[1] + p[0]) - (q[1] + q[0]) || p[2] - q[2]); }
+      const P = Math.max(1, Math.round(Math.min(w / 640, h / 360) * 3)), u = t / len, px0 = w * (-.12 + 1.25 * u), py0 = h * (.70 - .62 * u) + Math.sin(t * 2.1) * 2 * P, COL = [null, ['#c89b6a', '#9c7448'], ['#f2deb0', '#c9b384'], ['#5a5450', '#3c3836']];
+      c.globalAlpha = .18; for (const [a, b, z] of vox) if (z <= 2) rect(Math.round(px0 + (b + a) * P), Math.round(py0 + ((b - a) / 2 + 26) * P), P, P, '#1d3b24'); c.globalAlpha = 1;   // its shadow, far below
+      for (const [a, b, z, k] of vox) { const top = !vox.some(v => v[0] === a && v[1] === b && v[2] === z + 1), col = COL[k][top || b < 0 ? 0 : 1]; rect(Math.round(px0 + (b + a) * P), Math.round(py0 + ((b - a) / 2 - z) * P), P, P, col); }
+      const spin = Math.floor(t * 30) % 2; for (let i = -4; i <= 4; i++) { const a = 19, b = spin ? i : 0, z = 3 + (spin ? 0 : i); rect(Math.round(px0 + (b + a) * P), Math.round(py0 + ((b - a) / 2 - z) * P), P, P, '#fff4d8'); }
+      const k = Math.min(w / 640, h / 360), small = Math.max(1.1, Math.min(2, k * 2)), big = small * 2.55, G = 2.1;
+      const credit = (s, x, y, size, at, name) => {
+        if (t < at) return; c.globalAlpha = smooth((t - at) / .30);
+        const imKey = name ? 'studio name' : 'studio credit', paint = (d, r, a, b) => d < r ? (name && (b - PAD) / (size * 12) > H.bayer(a, b) + .20 ? '#eadcb7' : name ? '#fff8df' : '#e2eddf') : d < r + 1.4 ? '#2d6267' : null;
+        for (const ch of s) { c.drawImage(letter(ch, size, size * .51, imKey, paint), Math.round(x) - PAD, Math.round(y) - PAD); x += (GLYPH[ch][0] + G) * size; }
+      };
+      const left = (w - wide('a game by', small, G)) / 2, top = h * .78;
+      credit('a', left, top, small, .75); credit('game', left + wide('a ', small, G) + G * small, top, small, 1.28); credit('by', left + wide('a game ', small, G) + G * small, top, small, 1.82);
+      credit('benzo', (w - wide('benzo', big, G)) / 2, top + small * 16, big, 2.4, true);
+      c.globalAlpha = smooth((t - len + .72) / .72); rect(0, 0, w, h, '#000'); c.globalAlpha = 1;
+    };
     const clock = s => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h} h ${m} min` : m ? `${m} min` : 'under a minute'; };
     const title = s => s.toLowerCase().replace(/(^|[ -])[a-z]/g, q => q.toUpperCase());
     // when each letter comes on, with a stutter first. One of them never quite settles
@@ -78,13 +131,8 @@
         if (f.gate) { rect(0, 0, VW, VH, '#05060a'); const s = H.touch ? 'Tap to begin' : 'Click to begin'; c.globalAlpha = .55 + .35 * Math.sin(f.t * 2.2); text(s, mid(s), Math.round(VH / 2) - 4, '#dcc79c'); c.globalAlpha = 1; const q = 'Best with sound on'; text(q, mid(q), Math.round(VH / 2) + 12, '#4d4850'); return; }
         const bars = k => { const h = Math.round(VH * .10 * k); if (h > 0) { rect(0, 0, VW, h, '#020203'); rect(0, VH - h, VW, h, '#020203'); } };
         if (f.shots) { bars(1); if (f.t < H.SHOW.studio + 3.5) { const s = H.touch ? 'Tap to skip' : 'Any key to skip'; text(s, VW - width(s) - 10, VH - 14, '#6a6268'); } return; }
-        if (!f.pause && f.title !== null && f.title < 1.6 && f.title !== f.since) bars(1 - Math.min(1, f.title / 1.4) ** 2); else if (!f.pause && f.title === null) bars(1);
-        if (f.studio !== undefined) {                  // one tube, and what it lights
-          const t = f.studio, p = H.tube(t), k = VW > 560 ? 3.2 : VW / 190, G = 1.9, w = wide(STUDIO, k, G), x = Math.round((VW - w) / 2), y = Math.round(VH / 2 - k * 4), tw = Math.round(w * .72), tx = Math.round((VW - tw) / 2), ty = y - Math.round(k * 9); rect(0, 0, VW, VH, '#05060a');
-          if (p > .02) { for (let b = 0; b < 120; b += 2) { const hw = tw / 2 + b * .9, a = p * .16 * (1 - b / 120) ** 2; c.globalAlpha = a; rect(Math.round(VW / 2 - hw), ty + 5 + b, Math.round(hw * 2), 2, '#cfe6d2'); } c.globalAlpha = 1; }
-          rect(tx - 9, ty - 5, tw + 18, 4, p > .3 ? '#5f6a66' : '#15161b'); rect(tx - 7, ty - 1, 6, 5, p > .3 ? '#8d95a0' : '#1c1d23'); rect(tx + tw + 1, ty - 1, 6, 5, p > .3 ? '#8d95a0' : '#1c1d23'); const ends = t > .5 && t < f.len - .3 && p < .3; rect(tx, ty, tw, 3, p > .3 ? '#f4fff2' : p > .1 ? '#7d8c80' : '#1d2024'); if (p > .3) { rect(tx, ty + 3, tw, 1, '#b8d6bc'); } if (ends) { rect(tx, ty, 7, 3, '#c9683a'); rect(tx + tw - 7, ty, 7, 3, '#c9683a'); }
-          const q = Math.round(p * 5); if (q > 0) { const tone = ['', '#23262a', '#454a4a', '#7c8480', '#b9c2b6', '#eef6e6'], lo = ['', '#15171a', '#2a2e2f', '#525956', '#848c84', '#b4bdb0']; let u = x; for (const ch of STUDIO) { const im = letter(ch, k, k * .62, 's' + q, (d, r, a, b) => d < r ? ((b - PAD) / (k * 13) > H.bayer(a, b) * .9 + .12 ? lo[q] : tone[q]) : null); c.drawImage(im, Math.round(u) - PAD, y - PAD); u += (GLYPH[ch][0] + G) * k; } } return;
-        }
+        if (f.studio !== undefined) { studio(f.studio, f.len, VW, VH, f.over); return; }
+        if (!f.pause && f.title !== null && f.title < 1.6) bars(1 - Math.min(1, f.title / 1.4) ** 2); else if (!f.pause && f.title === null) bars(1);
         // the menu over the room
         const tall = VH > VW * .95, t = f.title, a = f.pause ? 1 : t === null ? 0 : Math.max(0, Math.min(1, (t - 1.1) * 1.6)), x0 = tall ? Math.round(VW / 2) : Math.round(VW * .065), k = Math.max(2, Math.min(5, Math.floor((tall ? VW * .88 : VW * .44) / 84))), y0 = Math.round(tall ? VH * .085 : VH * .13), wide1 = page === 'credits' || page === 'controls';
         if (f.pause) { c.globalAlpha = .55; rect(0, 0, VW, VH, '#05060a'); c.globalAlpha = 1; }
@@ -93,7 +141,7 @@
         let y = tall ? Math.round(page === 'main' ? VH * .60 : VH * .36) : Math.round(y0 + sh + VH * .085); const put = (s, yy, col, kk = 1) => text(s, tall ? Math.round(x0 - width(s, kk) / 2) : x0 + 12, yy, col, kk), roomy = VH > 300;
         if (page === 'sure') { wrap('There is one game saved in this browser. A new one replaces it.', Math.min(VW - 30, 215)).forEach(l => { put(l, y, '#dcc79c'); y += 11; }); y += 8; }
         if (page === 'controls') { for (const [p, q] of HELP()) { const l = wrap(q, tall ? VW - 110 : 260); text(p, tall ? 14 : x0 + 12, y, '#e9b548'); l.forEach((s, i) => text(s, tall ? 92 : x0 + 84, y + i * 10, '#f7e9c4')); y += l.length * 10 + (roomy ? 4 : 1); } y += 6; }
-        if (page === 'credits') { const L = CREDITS.flatMap(l => l[0] === '#' ? [l] : wrap(l, tall ? VW - 24 : Math.min(VW - x0 - 24, 420))), fit = Math.max(6, Math.floor((VH - y - 34) / 10)), max = Math.max(0, L.length - fit); scroll = Math.max(0, Math.min(max, scroll)); L.slice(scroll, scroll + fit).forEach(l => { put(l.replace('#', ''), y, l[0] === '#' ? '#e9b548' : '#dcc79c'); y += 10; }); if (max) [['^', -3, 0], ['v', 3, 14]].forEach(([s, d, o]) => { const bx = tall ? VW - 16 : x0 - 4, by = Math.round(y - fit * 5) + o; reg(bx - 4, by - 3, 14, 13, { hit: () => { scroll += d; } }); text(s, bx, by, '#e9b548'); }); y += 8; }
+        if (page === 'credits') { const L = CREDITS.flatMap(l => l[0] === '#' ? [l] : wrap(l, tall ? VW - 24 : Math.min(VW - x0 - 24, 420))), fit = Math.max(6, Math.floor((VH - y - 34) / 10)), max = Math.max(0, L.length - fit); scroll = Math.max(0, Math.min(max, scroll)); L.slice(scroll, scroll + fit).forEach(l => { const s = l.replace('#', ''), col = l[0] === '#' ? '#e9b548' : '#dcc79c'; put(s, y, col); const dash = s.indexOf('—'); if (dash >= 0) rect((tall ? Math.round(x0 - width(s) / 2) : x0 + 12) + width(s.slice(0, dash)) + 1, y + 4, 5, 1, col); y += 10; }); if (max) [['^', -3, 0], ['v', 3, 14]].forEach(([s, d, o]) => { const bx = tall ? VW - 16 : x0 - 4, by = Math.round(y - fit * 5) + o; reg(bx - 4, by - 3, 14, 13, { hit: () => { scroll += d; } }); text(s, bx, by, '#e9b548'); }); y += 8; }
         rows.forEach((q, i) => {
           const big = roomy ? 2 : 1, h = (big === 2 ? 21 : 14) + (q.sub ? 10 : 0), tw = width(q.t, big), w = Math.max(150, tw + 24), set = tall && (q.bar !== undefined || !!q.val), bx = set ? x0 - 102 : tall ? Math.round(x0 - w / 2) : x0; let on = reg(bx, y - 4, q.bar !== undefined || q.val ? w + 110 : w, h, { hit: () => { if (a > .6) { sel = i; H.sound && H.sound.tick(); q.go(); } } }); if (on && hot()) sel = i; on = sel === i;
           if (on && !tall) { rect(x0, y - 1, 3, big * 7 + 2, '#4a2c10'); rect(x0 + 1, y, 1, big * 7, '#fff0b4'); rect(x0, y, 1, big * 7, '#e9b548'); rect(x0 + 2, y, 1, big * 7, '#e9b548'); } if (!set) put(q.t, y, on ? '#fffbe6' : '#b3a488', big); else text(q.t, x0 - 98, y, on ? '#fffbe6' : '#b3a488', big); if (on && tall && !set) { rect(Math.round(x0 - tw / 2), y + big * 7 + 3, tw, 1, '#e9b548'); }
@@ -107,6 +155,4 @@
     };
     return F;
   };
-  // how bright the studio's tube is, t seconds in: it strikes, fails, strikes again, holds, dies
-  H.tube = t => { const L = H.SHOW.studio, on = (a, b) => t >= a && t < b; if (t < .55 || t > L - .25) return 0; if (on(.55, .62) || on(.78, .83) || on(1.02, 1.14)) return .55; if (on(1.34, 1.40)) return .9; if (t < 1.52) return 0; if (t > L - .95) return H.hash(Math.floor(t * 30), 2, 7) < .5 ? .25 : .9; return 1 - .05 * (H.hash(Math.floor(t * 24), 1, 3)); };
 })(window);

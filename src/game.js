@@ -31,7 +31,7 @@
     m.z = floorZ(m.x, m.y); anim = { k: 'idle', f: 0 }; pose = auto = ride = null; found(id, Q.room); keys.clear(); armed = false; hover = null; aim = N.turn(m.dir); ghosts = []; pw = Q.lights.map(power); slow = [...pw]; near0 = null; ray0 = [];
     if (!W.floor[id]) W.floor[id] = Q.floor.map(([i, x, y, n]) => ({ i, n: n || 1, x, y, ...(H.items[i].cap ? { inv: [] } : {}) }));
     lay(); if (live()) H.net.onEnterRoom(id); else D.enter(know()); chase = was && { ...was, x: m.x, y: m.y }; camera(); if (H.ui) H.ui.title(Q.room.level, Q.room.name, !W.seen[id]); W.seen[id] = 1; dirty = 1;
-    if (H.sound) H.sound.room(Q.th, Q.lights.length, Q.room.music || Q.th.music);
+    if (mode !== 'open') roomSound();
   };
   // a level counts as found once anyone has stood in it. The Hub's doors open on what is found
   const found = (id, r) => { const l = r ? r.level : (/^l(\d+)~/.exec(id) || [])[1] !== undefined && 'LEVEL ' + /^l(\d+)~/.exec(id)[1]; if (l) { const k = 'lv:' + l; W.flags[k] = 1; H.net && H.net.onFlag(k); } };
@@ -262,13 +262,14 @@
   // ---- the opening, and the menu it turns into
   function opening(dt) {
     if (gate) { if (!H.set.skip && vt > .4 && Math.floor(vt * 5) !== Math.floor((vt - dt) * 5)) intro.prepare(); return; }
-    intro.tick(dt); if (H.sound) H.sound.buzz(intro.t < H.SHOW.studio ? H.tube(intro.t) : 0); if (!intro.on) toMenu(intro.t - H.SHOW.title);
+    intro.tick(dt); if (!intro.on) toMenu(-.45);
   }
-  const toMenu = t => { zoom(0); mode = 'menu'; sign = t; pan = 1; fade = 0; fading = { d: 1 }; if (H.sound) H.sound.buzz(0); };
+  const roomSound = () => { if (H.sound) H.sound.room(Q.th, Q.lights.length, Q.room.music || Q.th.music); };
+  const toMenu = t => { zoom(0); mode = 'menu'; sign = t; pan = 1; fade = 0; fading = { d: 1 }; roomSound(); };
   const wakeSound = () => { if (H.sound) { H.sound.start(); H.useSet(); } };
   H.skip = () => {                                     // any key or click: from the gate into the opening, from the opening to the menu
-    if (mode !== 'open') return; const S = H.SHOW; if (gate) { gate = false; wakeSound(); if (!H.set.skip) { intro.start(); H.sound && H.sound.cue(S, S.from); return; } }
-    intro.stop(); H.sound && H.sound.cue(S, S.from + S.title - .2); toMenu(-.35);
+    if (mode !== 'open') return; if (gate) { gate = false; if (!H.set.skip) { intro.start(); wakeSound(); return; } }
+    intro.stop(); toMenu(-.35); wakeSound();
   };
   H.pause = on => { if (mode !== 'play' || end) return; paused = on; keys.clear(); held = false; if (on) H.front.open('main'); if (H.sound) { H.sound.dread(0); } if (on) save(); };
   // something very large on a slow crossing. Worked out from the clock alone, so it is in the same place for everyone
@@ -288,8 +289,8 @@
   };
   function draw() {
     const started = mode === 'play', where = { level: Q.room.level, name: Q.room.name, time: W.play };
-    if (mode === 'open') { zoom(!gate && intro.shot() ? 1 : 0); const f = !gate && intro.frame(); if (f) R.draw(...f); drawFront(gate ? { gate, t: vt } : f ? { shots: 1, t: intro.t } : { studio: intro.t, len: H.SHOW.studio }); cursor('point'); return; }
-    R.draw(Q, frameState()); if (!H.ui) return; if (!started || paused) { drawFront({ since: sign + H.SHOW.title - H.intro.HOME, title: sign >= 0 ? sign : null, pause: paused, saved, where, t: vt }); cursor('point'); return; }
+    if (mode === 'open') { zoom(!gate && intro.shot() ? 1 : 0); const f = !gate && intro.frame(); if (f) R.draw(...f); drawFront(gate ? { gate, t: vt } : intro.shot() === intro.CARD ? { studio: intro.t, len: H.SHOW.studio, over: !!f } : f ? { shots: 1, t: intro.t } : { studio: intro.t, len: H.SHOW.studio }); cursor('point'); return; }
+    R.draw(Q, frameState()); if (!H.ui) return; if (!started || paused) { drawFront({ title: sign >= 0 ? sign : null, pause: paused, saved, where, t: vt }); cursor('point'); return; }
     const s = near && near !== hover && !talk && !fading && !pose && !H.ui.bagOn ? near : null, p = s && (s.pile ? px(s.x, s.y, s.z + .9) : px(s.mx ?? s.x, s.my ?? s.y, s.z)), ok = canUse(hover), m = W.me, left = Math.ceil(m.lamp / 60);
     H.ui.draw({ map: mapOn && { room: W.room, me: [m.x, m.y], t: vt, case: Object.entries(W.floor).flatMap(([r, l]) => l.filter(q => q.i === 'suitcase').map(q => ({ room: r, x: q.x, y: q.y })))[0] }, mark: p && [p[0] - cam[0], p[1] - cam[1]], t: vt, end, rest: !!pose, torch: B.count(m, 'torch') ? { on: m.on, k: m.lamp / CELL, left: m.lamp > 0 ? `about ${left} min left` : 'no battery' } : null, stick: joy.on && { x: joy.ox, y: joy.oy, dx: joy.dx, dy: joy.dy }, tip: hover && { t: label(hover), sub: !ok ? 'Too far away' : hover.to && W.seen[hover.to] ? 'To ' + H.get(hover.to).name.toLowerCase() : verb(hover), off: !ok } }); cursor(H.ui.over() ? 'point' : hover ? (ok ? 'use' : 'far') : 'point');
   }
@@ -315,7 +316,7 @@
   H.begin = anew => {
     if (mode === 'open' || mode === 'play' && !anew) return; const menu = mode === 'menu'; mode = 'play'; paused = false; idle = 0;
     if (anew && !(H.net && H.net.used) && (saved || !menu)) { for (const k in W) delete W[k]; Object.assign(W, fresh()); H.world(W.seed); H.enter(H.order[0]); tuck(); pan = 1; fade = 0; fading = { d: 1 }; } saved = true;
-    wakeSound(); if (H.sound) H.sound.cue(null); up(); H.ui && H.ui.title(Q.room.level, Q.room.name, true); save();
+    wakeSound(); up(); H.ui && H.ui.title(Q.room.level, Q.room.name, true); save();
   };
 
   H.boot = async () => {
@@ -344,7 +345,7 @@
       const url = local ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws` : H.SERVER;
       try { H.net.connect(url, q.get('name') || name || 'someone'); } catch (e) { fail(); }
     }
-    const show = H.TEST ? q.has('intro') : !want; if (show) { mode = 'open'; gate = true; if (H.sound) { H.sound.ready(H.SHOW.track); if (!H.TEST) try { const C = g.AudioContext || g.webkitAudioContext, a = new C(); setTimeout(() => { if (a.state === 'running' && gate) H.skip(); a.close(); }, 250); } catch (e) { } } } else sign = 9;
+    const show = H.TEST ? q.has('intro') : !want; if (show) { mode = 'open'; gate = true; if (H.sound) { if (!H.set.skip) intro.preload(); if (!H.TEST) try { const C = g.AudioContext || g.webkitAudioContext, a = new C(); setTimeout(() => { if (a.state === 'running' && gate) H.skip(); a.close(); }, 250); } catch (e) { } } } else sign = 9;
     addEventListener('resize', fit); addEventListener('pagehide', () => mode === 'play' && save());
     addEventListener('keydown', e => {
       if (e.metaKey || e.ctrlKey || e.altKey) return; if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault(); if (e.repeat) return; const c = e.code;

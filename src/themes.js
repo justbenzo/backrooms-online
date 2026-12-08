@@ -21,7 +21,7 @@
     cutRamp: R('0b0c14 1a1c2a'), amb: [.075, .092, .135], light: [.84, .96, 1.0], step: 'office', echo: .08, view: .45, void: [5, 6, 11], wallH: 3.4, shell: 1 };
 
   T.hotel = { ...base, wall: M.hotel(R('2a0d1c 4c1529 73223a 9a3a4c c56a68'), C.wood, C.amber), floor: M.runner(R('230a16 4a1222 771f2d a5393a cf6a55'), C.amber),
-    cutRamp: R('12080d 2a1117'), amb: [.115, .070, .072], light: [1.0, .78, .50], step: 'boards', echo: .04, view: .70, risk: 1, void: [9, 4, 7], wallH: 3.6, shell: 1 };
+    cutRamp: R('12080d 2a1117'), amb: [.115, .070, .072], light: [1.0, .78, .50], step: 'boards', music: 'ballroom', echo: .04, view: .70, risk: 1, void: [9, 4, 7], wallH: 3.6, shell: 1 };
 
   // Level 1: warehouse concrete, standing water, light that comes and goes
   const CON = R('20232e 3b414d 636a70 8f938e c0bfb0');
@@ -34,7 +34,7 @@
 
   // Level 7: one lit room, then an ocean with no sides and no floor. Ambient is next to nothing; you see where a lamp is, and a little way round you
   T.sea = { ...base, wall: M.plaster(R('2a3240 4a5460 727c80 9ca29a c6c6b4'), R('1c1c26 34343f 55565c 7d7d78 a6a498'), { band: 24, bandRamp: C.blue, age: .7 }), floor: M.carpet(R('1a2a34 284450 3c626a 5a8484 86a8a0')), pool: M.solid(R('010204 020408 03060b'), .5, { n: 0 }), deep: -.3, wz: -.16,
-    cutRamp: R('05070b 0c1118'), amb: [.010, .016, .022], light: [1.0, .84, .56], water: [.10, .52, .58], void: [1, 2, 3], sight: [.050, .085, .105, 5.5], view: .60, risk: 1, murk: 1, sea: 1, quiet: 1, step: 'tile', echo: .34, shell: 1 };
+    cutRamp: R('05070b 0c1118'), amb: [.010, .016, .022], light: [1.0, .84, .56], water: [.10, .52, .58], void: [1, 2, 3], sight: [.050, .085, .105, 5.5], view: .60, risk: 1, murk: 1, sea: 1, quiet: 1, step: 'tile', music: 'the-water-holds-memories', echo: .34, shell: 1 };
 
   // The grassrooms: a house with lawn for a floor and sky for everything else
   const LAWN = R('14431f 26692a 449038 77b848 b9de72'), EARTH = R('25150f 42281a 654229 8d653c b98f5c');
