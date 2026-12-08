@@ -128,6 +128,13 @@
         if (s.mark) { const [x, y0] = s.mark, y = y0 - 5 + Math.round(Math.sin(t * 3)); rect(x - 3, y - 1, 7, 3, INK); rect(x - 2, y - 2, 5, 5, INK); rect(x - 2, y, 5, 1, TXT); rect(x - 1, y - 1, 3, 3, TXT); }
         const bt = [[H.items.backpack.n, () => U.bag(), 'Bag (Tab)', bag.on], [H.glyph.map, () => H.mapToggle(), 'Map (M)', !!s.map], ...(s.torch ? [[H.items.torch.n, () => H.torch(), `Flashlight (F), ${s.torch.left}`, s.torch.on]] : []), ...(H.touch ? [[H.glyph.hide, () => H.hide(), 'Hide', s.rest]] : []), [H.glyph[H.muted ? 'mute' : 'sound'], () => H.sound && H.sound.mute(), 'Sound (N)'], [H.glyph.menu, () => H.pause(true), 'Menu (Esc)']];
         bt.forEach(([ic, hit, tip, lit], i) => { const on = reg(8 + i * 25, 8, 22, 22, { hit, tip }); frame(8 + i * 25, 8, 22, 22, on || lit ? GOLD : '#3a3644', 'rgba(13,13,22,.8)'); icon(ic, 11 + i * 25, 11, on || lit ? 1 : .75); if (s.torch && ic === H.items.torch.n) { rect(11 + i * 25, 28, 16, 1, '#2e2a38'); rect(11 + i * 25, 28, Math.round(16 * s.torch.k), 1, s.torch.k < .2 ? RED : GOLD); } });
+        const voice = H.voice, sending = voice.sending, listening = voice.listening && !H.muted;
+        if (sending || listening) {
+          const x = 8 + bt.length * 25;
+          frame(x, 8, 22, 22, '#3a3644', 'rgba(13,13,22,.8)');
+          if (sending) rect(x + 5, 17, 4, 4, GOLD);
+          if (listening) for (let i = 0; i < 3; i++) rect(x + 12 + i * 2, 20 - i * 2, 1, 2 + i * 2, TXT);
+        }
         if (s.map) H.map.draw(U, s.map);
         if (bag.on) { const hs = H.holds(), w = Math.min(196, Math.floor((VW - 22) / 2)), rows = Math.max(4, Math.min(9, Math.floor((VH - 120) / 18), 1 + Math.max(sel('mine', hs).list.length, sel('near', hs).list.length))); if (!hs.near.some(h => h.key === bag.near)) { bag.near = 'floor'; } if (!hs.mine.some(h => h.key === bag.mine)) bag.mine = 'pockets'; panel('mine', hs, 8, 36, w, rows); panel('near', hs, VW - 8 - w, 36, w, rows); }
         if (s.stick) { const k = s.stick; c.globalAlpha = .5; for (let a = 0; a < 40; a++) rect(Math.round(k.x + Math.cos(a / 20 * Math.PI) * 26), Math.round(k.y + Math.sin(a / 20 * Math.PI) * 26), 2, 2, TXT); rect(Math.round(k.x + k.dx * 26) - 6, Math.round(k.y + k.dy * 26) - 6, 13, 13, TXT); c.globalAlpha = 1; }

@@ -1,0 +1,101 @@
+// The world's private microphone input and entity playback. No voice state goes in saves.
+const Voice = require('../voice/voice');
+const FRAME = 1600, STEP = .1, AGE = 120, COOLDOWN = 90;
+
+module.exports = function entityVoice({ players, now, hear, forget, suggest, present, near, send,
+  local = process.env.HUM_LLM_ON === '1', stt = local } = {}) {
+  const v = Voice.create({ stt, llm: local && { url: 'http://127.0.0.1:11434' }, tts: local });
+  const inputs = new Map(), plans = new WeakMap(), suits = new Map(), cooldowns = new Map();
+  const account = p => p.key ?? p.name;
+  let pending = new AbortController();
+  function cancel() {
+    pending.abort();
+    pending = new AbortController();
+  }
+  v.on(e => {
+    const p = players.get(e.player);
+    if (p?.room && inputs.has(p.id)) hear(p, e);
+  });
+
+  function opt(p, on) {
+    if (on) {
+      if (!inputs.has(p.id)) {
+        inputs.set(p.id, { seq: -1 });
+        v.optIn(p.id);
+      }
+    } else if (inputs.delete(p.id)) {
+      cancel();
+      v.optOut(p.id);
+      forget(p);
+    }
+  }
+
+  function frame(p, packet) {
+    const input = inputs.get(p.id);
+    if (!input || !p.room || packet.length !== 5 + FRAME * 2 || packet[0] !== 1) return false;
+    const seq = packet.readUInt32LE(1), t = p.voiceJoined + seq * STEP, time = now();
+    if (seq <= input.seq || t < time - 1 || t > time + .5) return false;
+    input.seq = seq;
+    const pcm = new Int16Array(FRAME);
+    for (let i = 0; i < FRAME; i++) pcm[i] = packet.readInt16LE(5 + i * 2);
+    return v.feed(p.id, pcm, t);
+  }
+
+  function advance() {
+    const time = now();
+    v.advance(time);
+    for (const [room, until] of cooldowns) if (time >= until) cooldowns.delete(room);
+  }
+
+  function broadcast(b, room, clip, signal) {
+    if (signal.aborted || !clip || !present(b, room)) return;
+    const at = { room, x: b.x, y: b.y };
+    for (const p of players.values()) if (near(p.room, room)) {
+      send(p, 'ent-say', { e: b.id, at, wav: clip.wav, fx: clip.fx, ...(clip.text && { text: clip.text }) });
+    }
+  }
+
+  function tick(b, room, ctx) {
+    if (b.mode === 'gone' || b.lost) return;
+    const time = now(), planDue = local && time >= (plans.get(b) ?? 0);
+    const echoDue = b.k === 'stealer' && !cooldowns.has(room);
+    if (!planDue && !echoDue) return;
+    const at = { room, x: b.x, y: b.y }, signal = pending.signal;
+    const suit = b.wears && suits.get(b.id);
+    const wearer = suit && [...players.values()].find(p => account(p) === suit);
+    const request = { kind: b.k, now: time, at, signal, ctx: { ...ctx, wears: wearer?.name } };
+    if (planDue) {
+      plans.set(b, time + 4);
+      v.plan(request).then(plan => {
+        if (!signal.aborted && present(b, room)) suggest(b, plan);
+      }).catch(() => {});
+    }
+
+    if (!echoDue || (b.wears && !inputs.has(wearer?.id))) return;
+    const echo = v.echo(wearer?.id ?? null, { now: time, at, minAgo: AGE });
+    if (!echo) return;
+    cooldowns.set(room, time + COOLDOWN);
+    let playback = { wav: Voice.wav.write(echo.pcm).toString('base64'), fx: echo.fx };
+    if (local && !b.wears) {
+      const drop = () => { playback = null; };
+      signal.addEventListener('abort', drop, { once: true });
+      v.speak(request).then(line => {
+        const clip = line.by === 'llm' && line.wav ? { ...line, wav: line.wav.toString('base64') } : playback;
+        broadcast(b, room, clip, signal);
+      }).catch(() => broadcast(b, room, playback, signal))
+        .finally(() => signal.removeEventListener('abort', drop));
+    } else broadcast(b, room, playback, signal);
+  }
+
+  return {
+    opt, frame, advance, tick,
+    join(p) { p.voiceJoined = now(); v.names([...players.values()].map(p => p.name)); },
+    leave(p) {
+      opt(p, false);
+      v.names([...players.values()].map(p => p.name));
+    },
+    wear(b, p) { suits.set(b.id, account(p)); },
+    shed(b) { suits.delete(b.id); },
+    end() { cancel(); v.end(); inputs.clear(); suits.clear(); cooldowns.clear(); }
+  };
+};

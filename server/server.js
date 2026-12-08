@@ -3,6 +3,7 @@
 // Serves the hum/ folder over HTTP and a WebSocket at /ws. Node built-ins only, so nothing to install.
 // The world (seed, flags, floors, containers, entities) lives here; each browser owns its own walking and pockets.
 // Messages are JSON arrays: [type, data]. See hum/net/INTEGRATION.md for the list.
+const createEntityVoice = require('./entity-voice');
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const ROOT = path.join(__dirname, '..'), SRC = path.join(ROOT, 'src'), ROOMS = path.join(ROOT, 'rooms');
 const argv = process.argv.slice(2); let PORT = Number(process.env.PORT ?? 8080), SEED = null; const QUIET = argv.includes('--quiet');
@@ -10,7 +11,7 @@ for (let k = 0; k < argv.length; k++) { if (argv[k] === '--seed') SEED = +argv[+
 const log = (...a) => QUIET || console.log(new Date().toTimeString().slice(0, 8), ...a);
 
 // ---- the game's own files, loaded the way tools/check.js does. Rooms in index.html order, so H.order[0] is the same room as in the browser
-for (const f of ['core', 'materials', 'themes', 'props', 'compile', 'tubes', 'items', 'bag', 'rules', 'gen', 'gen37', 'path', 'coop', 'beings']) require(path.join(SRC, f + '.js'));
+for (const f of ['core', 'materials', 'themes', 'props', 'compile', 'tubes', 'items', 'bag', 'rules', 'gen', 'gen37', 'path', 'coop', 'beings', 'voice-chat']) require(path.join(SRC, f + '.js'));
 const listed = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/rooms\/([\w-]+)\.js/g)].map(m => m[1] + '.js');
 for (const f of new Set([...listed, ...fs.readdirSync(ROOMS).filter(f => f.endsWith('.js'))])) require(path.join(ROOMS, f));
 if (process.env.HUM_TEST_ROOMS && process.env.DATA_DIR && process.send && PORT === 0) {
@@ -76,7 +77,8 @@ const rest = (q, occupied) => {
   places.sort(([x, y], [a, b]) => Math.hypot(x - p.x, y - p.y) - Math.hypot(a - p.x, b - p.y));
   return places.length ? { x: places[0][0], y: places[0][1], dir: p.dir } : p;
 };
-const send = (p, t, d) => { const s = p.sock; if (!s || s.destroyed) return; if (s.writableLength > 1 << 20) { s.destroy(); return; } s.write(frame(1, Buffer.from(JSON.stringify([t, d])))); };
+const sendPacket = (p, packet) => { const s = p.sock; if (!s || s.destroyed) return; if (s.writableLength > 1 << 20) { s.destroy(); return; } s.write(frame(1, Buffer.from(JSON.stringify(packet)))); };
+const send = (p, t, d) => sendPacket(p, [t, d]);
 const all = (t, d, but) => { for (const p of P.values()) if (p !== but) send(p, t, d); };
 const inRoom = id => [...P.values()].filter(p => p.room === id);
 const toRoom = (id, t, d) => { for (const p of inRoom(id)) send(p, t, d); };
@@ -146,6 +148,26 @@ const tickCoop = (id, dt, broadcast) => {
   if (broadcast) for (const p of ps) if (carried(p)) attachment(p);
 };
 
+const entityVoice = createEntityVoice({
+  players: P, now: () => process.uptime(),
+  hear(p, e) {
+    const list = W.life[p.room]?.list || [];
+    if (e.kind === 'quiet') {
+      for (const L of Object.values(W.life)) D.hearVoice(L.list, p, e, [], W.t);
+    } else if (Number.isFinite(p.x)) {
+      D.hearVoice(list, p, e, [...P.values()], W.t);
+    }
+  },
+  forget(p) {
+    for (const L of Object.values(W.life)) D.forgetVoice(L.list, p.id);
+    D.forgetVoice(chases.map(c => c.b), p.id);
+  },
+  suggest: (b, plan) => D.suggestVoice(b, plan, W.t),
+  present: (b, room) => !b.lost && b.mode !== 'gone' && inRoom(room).length > 0 && W.life[room]?.list.includes(b),
+  near: (a, b) => H.voiceRoomsNear(a, b, lay),
+  send: (p, t, d) => sendPacket(p, { t, ...d })
+});
+
 // ---- entities, run per occupied room with a server-side know()
 const lit = (q, pw) => (x, y) => { const m = q.lm || (q.lm = new Map()), a = Math.floor(x * 2), b = Math.floor(y * 2), k = b * 999 + a; let v = m.get(k); if (!v) m.set(k, v = N.reach(q, (a + .5) / 2, (b + .5) / 2, Math.max(N.floor(q, x, y), -1) + .3)); return N.bright(v, pw); };
 const know = (id, p) => {
@@ -160,19 +182,23 @@ const wander = (id, b) => {                          // as in game.js: half the 
 };
 const heard = (id, p) => ({
   turned() { send(p, 'heard', { k: 'turned' }); },
-  shed(b, ps) { const f = floorOf(id); for (const q of ps || []) f.push({ ...q, x: r2(b.x + (Math.random() - .5) * .7), y: r2(b.y + (Math.random() - .5) * .7) }); toRoom(id, 'items', { room: id, key: 'floor', list: f }); },
+  shed(b, ps) { entityVoice.shed(b); const f = floorOf(id); for (const q of ps || []) f.push({ ...q, x: r2(b.x + (Math.random() - .5) * .7), y: r2(b.y + (Math.random() - .5) * .7) }); toRoom(id, 'items', { room: id, key: 'floor', list: f }); },
   reached(b) {
     if (W.t - (p.caught ?? -99) < 8) return; p.caught = W.t; p.caughtBy = b.id; depart(p);
     if (b.k === 'smiler') Object.assign(b, { mode: 'gone', heat: 0, until: W.t + 90 });
-    else { Object.assign(b, { wears: p.look || 'hazmat', has: [...(b.has || [])], off: W.t + D.KINDS.stealer.worn, hun: .05, mode: 'stand', until: W.t + 6 }); wander(id, b); }
+    else { entityVoice.wear(b, p); Object.assign(b, { wears: p.look || 'hazmat', has: [...(b.has || [])], off: W.t + D.KINDS.stealer.worn, hun: .05, mode: 'stand', until: W.t + 6 }); wander(id, b); }
     send(p, 'caught', { id: b.id, k: b.k, ...(p.coopRoom ? { at: coords(p) } : {}) }); log(`${p.name} was caught by ${b.k} in ${id}`);
   }
 });
 function tickRoom(id, dt) {
   const L = W.life[id], ps = inRoom(id).filter(p => p.x !== undefined); if (!L || !ps.length) return;
-  if (ps.length === 1) { W.room = id; D.tick(dt, know(id, ps[0]), heard(id, ps[0])); ids(id); return; }
+  const context = know(id, ps[0]);
+  if (!D.off) for (const b of L.list) entityVoice.tick(b, id, {
+    alone: ps.length === 1 ? ps[0].name : undefined, lit: context.lit(b.x, b.y) > .2
+  });
+  if (ps.length === 1) { W.room = id; D.tick(dt, context, heard(id, ps[0])); ids(id); return; }
   // beings.js thinks about one player. With several, each entity thinks about whoever is nearest
-  const groups = new Map(ps.map(p => [p, []])); for (const b of L.list) { let best = ps[0], bd = 1e9; for (const p of ps) { const d = Math.hypot(p.x - b.x, p.y - b.y) + (p.gone ? 99 : 0); if (d < bd) { bd = d; best = p; } } groups.get(best).push(b); }
+  const groups = new Map(ps.map(p => [p, []])); for (const b of L.list) { let best = ps[0], bd = 1e9; for (const p of ps) { const d = Math.hypot(p.x - b.x, p.y - b.y) + (p.gone ? 99 : 0); if (d < bd) { bd = d; best = p; } } const target = D.voiceTarget(b, W.t), preferred = ps.find(p => p.id === target && !p.gone && Math.hypot(p.x - b.x, p.y - b.y) < 11); groups.get(preferred || best).push(b); }
   const out = []; W.room = id;
   for (const [p, list] of groups) { const tmp = { t: L.t, n: L.n, out: L.out, list }; W.life[id] = tmp; D.tick(dt, know(id, p), heard(id, p)); L.out = tmp.out; L.t = tmp.t; out.push(...tmp.list); }
   L.list = out; W.life[id] = L; ids(id);
@@ -224,7 +250,7 @@ const on = {
     }
     const prior = [...P.values()].find(o => o.key === key);
     if (!prior && P.size >= MAX) { send(p, 'full', { max: MAX }); p.sock.end(); return; }
-    if (prior) { depart(prior); send(prior, 'bye', { why: 'You joined from somewhere else' }); prior.sock.end(); P.delete(prior.id); prior.name = null; all('leave', { id: prior.id }); }
+    if (prior) { depart(prior); send(prior, 'bye', { why: 'You joined from somewhere else' }); prior.sock.end(); P.delete(prior.id); entityVoice.leave(prior); prior.name = null; all('leave', { id: prior.id }); }
     const used = new Set([...P.values()].map(o => o.col));
     p.col = rec.col !== undefined && !used.has(rec.col) ? rec.col : [...Array(TINTS).keys()].find(c => !used.has(c));
     p.name = rec.name; p.key = key; p.account = rec; rec.col = p.col;
@@ -243,7 +269,7 @@ const on = {
       if (at) Object.assign(rec.me, at);
     }
     send(p, 'welcome', { rest: p.rest, id: p.id, name: p.name, token: issued, col: p.col, seed: W.seed, t: r2(W.t), flags: W.flags, rev: rec.rev || 0, seen: rec.seen, you: rec.room ? { room: rec.room, me: rec.me, read: rec.read || {} } : null, players: [...P.values()].map(pub) });
-    P.set(p.id, p); all('join', pub(p), p); log(`${p.name} joined (${P.size} here)`);
+    P.set(p.id, p); entityVoice.join(p); all('join', pub(p), p); log(`${p.name} joined (${P.size} here)`);
   },
   room(p, d) {
     const id = d && d.id, q = id && lay(id); if (!q) return send(p, 'err', { why: 'no such room', id });
@@ -350,7 +376,13 @@ const on = {
     for (const L of Object.values(W.life)) { const b = L.list.find(b => b.id === d.id); if (b && b.wears) { b.has = [...(b.has || []), ...has]; p.caughtBy = null; return; } }
   },
   chat(p, d) { const text = String(d && d.text || '').slice(0, 200).trim(); if (text) all('chat', { id: p.id, name: p.name, text }); },
-  voice(p, d) { const o = d && P.get(d.to); if (o && JSON.stringify(d).length < 65536) send(o, 'voice', { from: p.id, data: d.data }); }   // reserved: WebRTC signalling for voice, once the server has HTTPS
+  'voice-opt'(p, d) { if (typeof d?.on === 'boolean') entityVoice.opt(p, d.on); },
+  voice(p, d) {
+    const o = d && P.get(d.to);
+    if (o && o !== p && H.voiceRoomsNear(p.room, o.room, lay) && JSON.stringify(d).length < 65536) {
+      send(o, 'voice', { from: p.id, data: d.data });
+    }
+  }
 };
 const wake = p => { p.wake = 0; W.room = p.room; D.enter(know(p.room, p)); ids(p.room); };   // the first one in a room decides who else is there
 const pos = (d, p) => { const o = {}; if (Number.isFinite(d.x) && Number.isFinite(d.y)) { o.x = +d.x; o.y = +d.y; o.z = Number.isFinite(d.z) ? +d.z : 0; }
@@ -361,6 +393,7 @@ const pos = (d, p) => { const o = {}; if (Number.isFinite(d.x) && Number.isFinit
 let last = Date.now(), n = 0, since = 0;
 setInterval(() => {
   const now = Date.now(), dt = Math.min(.1, (now - last) / 1000); last = now; W.t += dt; n++;
+  if (n % 4 === 0) entityVoice.advance();
   C.flags(holds, W.t, setFlag);
   for (const { room, s, round } of activeSplits.values()) if (W.t >= round.until) resolve(room, s, round);
   if (P.size) for (const id of new Set([...P.values()].map(p => p.room).filter(Boolean))) { tickCoop(id, dt, n % 2 === 0); tickRoom(id, dt); }
@@ -371,13 +404,13 @@ setInterval(() => {
   if (n % 4 === 0) for (const id of new Set([...P.values()].map(p => p.room).filter(Boolean))) toRoom(id, 'life', lifeOf(id));
   if ((since += dt) > SAVE_EVERY) { since = 0; save(); for (const [id, q] of QS) if (W.t - q.used > 600) QS.delete(id); }
 }, 50);
-let done = false; const quit = () => { if (done) return; done = true; try { save(); log('world saved'); } catch (e) { console.error(e); } process.exit(0); };
+let done = false; const quit = () => { if (done) return; done = true; entityVoice.end(); try { save(); log('world saved'); } catch (e) { console.error(e); } process.exit(0); };
 process.on('SIGINT', quit); process.on('SIGTERM', quit); process.on('exit', () => { if (!done) try { save(); } catch (e) { } });
 
-// ---- WebSocket, RFC 6455, just enough: text frames, fragments, ping, close
+// ---- WebSocket, RFC 6455, just enough: text and binary frames, fragments, ping, close
 const frame = (op, buf) => { const n = buf.length, h = Buffer.alloc(n < 126 ? 2 : n < 65536 ? 4 : 10); h[0] = 0x80 | op; if (n < 126) h[1] = n; else if (n < 65536) { h[1] = 126; h.writeUInt16BE(n, 2); } else { h[1] = 127; h.writeBigUInt64BE(BigInt(n), 2); } return Buffer.concat([h, buf]); };
 function socket(sock, got, gone) {
-  let acc = Buffer.alloc(0), parts = [], size = 0;
+  let acc = Buffer.alloc(0), parts = [], size = 0, kind = 0;
   sock.on('data', d => {
     acc = Buffer.concat([acc, d]);
     while (acc.length >= 2) {
@@ -386,7 +419,17 @@ function socket(sock, got, gone) {
       if (!mk || n > 1 << 20) return sock.destroy(); if (acc.length < o + 4 + n) return;
       const m = acc.subarray(o, o + 4), p = Buffer.from(acc.subarray(o + 4, o + 4 + n)); for (let i = 0; i < n; i++) p[i] ^= m[i & 3]; acc = acc.subarray(o + 4 + n);
       if (op === 8) { sock.end(frame(8, p.subarray(0, 2))); return; } if (op === 9) { sock.write(frame(10, p)); continue; } if (op === 10) continue;
-      parts.push(p); size += n; if (size > 1 << 20) return sock.destroy(); if (fin) { const s = Buffer.concat(parts).toString(); parts = []; size = 0; got(s); }
+      if (op === 1 || op === 2) {
+        if (kind) return sock.destroy();
+        kind = op;
+      } else if (op !== 0 || !kind) return sock.destroy();
+      parts.push(p); size += n;
+      if (size > (kind === 2 ? 3205 : 1 << 20)) return sock.destroy();
+      if (fin) {
+        const buf = Buffer.concat(parts, size), binary = kind === 2;
+        parts = []; size = kind = 0;
+        got(binary ? buf : buf.toString());
+      }
     }
   });
   sock.on('close', gone); sock.on('error', () => sock.destroy());
@@ -412,8 +455,20 @@ srv.on('upgrade', (req, sock) => {
   sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')}\r\n\r\n`);
   sock.setNoDelay(true); const p = { id: ++sid, sock, ip: process.env.FLY_APP_NAME ? req.headers['fly-client-ip'] || sock.remoteAddress : sock.remoteAddress };
   const deadline = setTimeout(() => { if (!p.name) sock.destroy(); }, 10000);
-  socket(sock, s => { let m; try { m = JSON.parse(s); } catch (e) { return; } if (!Array.isArray(m) || !Object.hasOwn(on, m[0]) || (m[0] === 'coop' && s.length > 512) || (m[0] !== 'hello' && !p.name)) return; Promise.resolve().then(() => { if (!sock.destroyed && (m[0] === 'hello' || p.name)) return on[m[0]](p, m[1]); }).catch(e => { console.error(m[0], e); sock.destroy(); }); },
-    () => { clearTimeout(deadline); if (!P.has(p.id) || P.get(p.id) !== p) return; depart(p); P.delete(p.id); if (p.name) { all('leave', { id: p.id }); log(`${p.name} left (${P.size} here)`); try { save(); } catch (e) { console.error(e); } } });
+  socket(sock, s => {
+    if (Buffer.isBuffer(s)) {
+      Promise.resolve().then(() => { if (P.get(p.id) === p && !sock.destroyed) entityVoice.frame(p, s); })
+        .catch(e => { console.error('voice frame', e); sock.destroy(); });
+      return;
+    }
+    let m;
+    try { m = JSON.parse(s); } catch { return; }
+    if (m?.t === 'voice-opt') m = [m.t, m];
+    if (!Array.isArray(m) || !Object.hasOwn(on, m[0]) || (m[0] === 'coop' && s.length > 512) || (m[0] !== 'hello' && !p.name)) return;
+    Promise.resolve().then(() => { if (!sock.destroyed && (m[0] === 'hello' || P.get(p.id) === p)) return on[m[0]](p, m[1]); })
+      .catch(e => { console.error(m[0], e); sock.destroy(); });
+  },
+    () => { clearTimeout(deadline); if (!P.has(p.id) || P.get(p.id) !== p) return; depart(p); P.delete(p.id); entityVoice.leave(p); if (p.name) { all('leave', { id: p.id }); log(`${p.name} left (${P.size} here)`); try { save(); } catch (e) { console.error(e); } } });
 });
 srv.listen(PORT, () => {
   const ips = Object.values(require('os').networkInterfaces()).flat().filter(a => a && a.family === 'IPv4' && !a.internal).map(a => a.address);

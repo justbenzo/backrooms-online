@@ -294,7 +294,7 @@
     if (mode !== 'open') return; if (intro.t === null && !H.set.skip) { intro.go(); wakeSound(); return; }
     intro.end(.32); toMenu(-1, 1); wakeSound();
   };
-  H.pause = on => { if (mode !== 'play' || end) return; paused = on; if (on) C.stopHolding(); keys.clear(); held = false; if (on) H.front.open('main'); if (H.sound) { H.sound.dread(0); } if (on) save(); };
+  H.pause = on => { if (mode !== 'play' || end) return; paused = on; if (on) { C.stopHolding(); H.voice.hold(false); H.entityVoice.hold(false); } keys.clear(); held = false; if (on) H.front.open('main'); if (H.sound) { H.sound.dread(0); } if (on) save(); };
   H.leave = () => {                                    // from the pause menu back to the title. You lie down where you are, and Play picks you up again
     if (mode !== 'play' || end) return; if (C.state.carry) { H.pause(false); H.ui.toast('Get off first'); return; } if (ride) { [W.me.x, W.me.y] = ride.pts[ride.pts.length - 1]; ride = null; unstick(); W.me.z = floorZ(W.me.x, W.me.y); } W.me.on = 0; save(); paused = false; mode = 'menu'; saved = true; talk = auto = null; held = mapOn = false; keys.clear(); H.ui.close(); pose = { k: REST(), f: 0 };
     sign = -.3; pan = 1; intro.bars = 0; fade = 0; fading = { d: 1 }; H.front.open('main');
@@ -317,7 +317,7 @@
   };
   function draw() {
     const started = mode === 'play', where = { level: Q.room.level, name: Q.room.name, time: W.play };
-    if (mode === 'open') { intro.draw(zoom); drawFront({ open: 1, since: intro.t, shown: intro.shown, bars: intro.bars, hold: press.v, nudge: vt - press.at, t: vt }); cursor('point'); return; }
+    if (mode === 'open') { intro.draw(zoom); drawFront({ open: 1, since: intro.t, shown: intro.shown, bars: intro.bars, tv: intro.tv, pic: $('#view'), hold: press.v, nudge: vt - press.at, t: vt }); cursor('point'); return; }
     const frame = frameState(); if (intro.left !== null) intro.draw(zoom); else R.draw(Q, frame); if (!H.ui) return; if (!started || paused) { drawFront({ title: sign >= 0 ? sign : null, bars: intro.bars, pause: paused, saved, where, t: vt }); cursor('point'); return; }
     const s = near && near !== hover && !talk && !fading && !pose && !H.ui.bagOn ? near : null, p = s && (s.pile ? px(s.x, s.y, s.z + .9) : px(s.mx ?? s.x, s.my ?? s.y, s.z)), ok = canUse(hover), m = W.me, left = Math.ceil(m.lamp / 60);
     H.ui.draw({ names: frame.folk.filter(o => o.name).map(o => ({ name: o.name, col: o.col, x: o.foot[0] - cam[0], y: o.foot[1] - cam[1] - (g.LOOKS[o.look] || g.LOOKS.hazmat).ay + 3, a: o.a * frame.fade })), map: mapOn && { room: W.room, me: [m.x, m.y], t: vt, case: Object.entries(W.floor).flatMap(([r, l]) => l.filter(q => q.i === 'suitcase').map(q => ({ room: r, x: q.x, y: q.y })))[0] }, mark: p && [p[0] - cam[0], p[1] - cam[1]], t: vt, end, rest: !!pose, torch: B.count(m, 'torch') ? { on: m.on, k: m.lamp / CELL, left: m.lamp > 0 ? `about ${left} min left` : 'no battery' } : null, stays: stays(), stick: joy.on && { x: joy.ox, y: joy.oy, dx: joy.dx, dy: joy.dy }, tip: hover && { t: label(hover), sub: !ok ? 'Too far away' : hover.to && W.seen[hover.to] ? 'To ' + H.get(hover.to).name.toLowerCase() : verb(hover), off: !ok } }); cursor(H.ui.over() ? 'point' : hover ? (ok ? 'use' : 'far') : 'point');
@@ -352,7 +352,7 @@
     const img = s => new Promise((a, b) => { const i = new Image(); i.onload = () => a(i); i.onerror = b; i.src = s; });
     R = H.Renderer($('#view')); if (!R) { $('#fail').hidden = false; return; }
     H.R = R; H.figures(); const pic = s => typeof s === 'string' ? img(s) : s; for (const k in g.LOOKS) R.addLook(k, ...await Promise.all([pic(g.LOOKS[k].color), pic(g.LOOKS[k].normal)]));
-    const sheet = H.iconSheet(); R.setIcons(sheet); H.ui = H.UI($('#ui'), sheet); H.front = H.Front(H.ui); H.loadSet(); if (H.Sound) { H.sound = H.Sound(); H.useSet(); } intro = H.Intro(R); H.intro = intro; fit();
+    const sheet = H.iconSheet(); R.setIcons(sheet); H.ui = H.UI($('#ui'), sheet); H.front = H.Front(H.ui); H.loadSet(); H.voice.load(); if (H.Sound) { H.sound = H.Sound(); H.useSet(); } intro = H.Intro(R); H.intro = intro; fit();
     const q = new URLSearchParams(location.search), want = q.get('room'), offlinePlay = q.get('offline') === 'play', NT = H.net;
     const show = !offlinePlay && (H.TEST ? q.has('intro') : !want);
     if (NT) NT.on('split', d => {
@@ -423,13 +423,14 @@
       if (token) H.signIn({ name, token }, true);
       else notice(() => H.front.signIn(name));
     }
-    addEventListener('resize', fit); addEventListener('pagehide', () => mode === 'play' && save());
+    H.entityVoice.load();
+    addEventListener('resize', fit); addEventListener('pagehide', () => { H.voice.stop(); H.entityVoice.stop(); if (mode === 'play') save(); });
     addEventListener('keydown', e => {
       if ($('#online-name').open || e.metaKey || e.ctrlKey || e.altKey) return; if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault(); if (e.repeat) return; const c = e.code;
       idle = 0; if (['ShiftLeft', 'ShiftRight'].includes(c) && mode !== 'play') return; if (mode === 'open') { H.touch = H.pad = false; if (intro.t !== null) { if (c === 'Space') hush('key'); } else if (['Space', 'Enter', 'NumpadEnter'].includes(c)) H.skip(); return; } if (mode === 'menu' || paused) { if (c === 'KeyN') H.sound && H.sound.mute(); else if (!H.front.key(c) && c === 'Escape' && paused) H.pause(false); return; } if (end) return;
-      if (H.ui.dealKey(c)) return; if (c === 'KeyN') H.sound && H.sound.mute(); else if (c === 'KeyM') H.mapToggle(); else if (c === 'Tab' || c === 'KeyI') { if (!talk) H.ui.bag(); } else if (c === 'Escape') { if (talk) H.ui.next(); else if (mapOn) mapOn = false; else if (!H.ui.close()) H.pause(true); } else if (c === 'KeyF') H.torch(); else if (c === 'KeyT' && live()) { keys.clear(); const s = prompt('Say something'); if (s) H.net.chat(s); } else if (c === 'KeyC') H.hide(); else if (['KeyE', 'Space', 'Enter'].includes(c)) act(); else keys.add(c);
+      if (c === 'KeyV') { H.voice.hold(true); H.entityVoice.hold(true); return; } if (H.ui.dealKey(c)) return; if (c === 'KeyN') H.sound && H.sound.mute(); else if (c === 'KeyM') H.mapToggle(); else if (c === 'Tab' || c === 'KeyI') { if (!talk) H.ui.bag(); } else if (c === 'Escape') { if (talk) H.ui.next(); else if (mapOn) mapOn = false; else if (!H.ui.close()) H.pause(true); } else if (c === 'KeyF') H.torch(); else if (c === 'KeyT' && live()) { H.voice.hold(false); H.entityVoice.hold(false); keys.clear(); const s = prompt('Say something'); if (s) H.net.chat(s); } else if (c === 'KeyC') H.hide(); else if (['KeyE', 'Space', 'Enter'].includes(c)) act(); else keys.add(c);
     });
-    addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space') loose('key'); }); const rest = () => { held = false; loose(); keys.clear(); joy.x = joy.y = 0; joy.on = joy.at = null; }; addEventListener('blur', rest); document.addEventListener('visibilitychange', rest); addEventListener('contextmenu', e => e.preventDefault());
+    addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space') loose('key'); if (e.code === 'KeyV') { H.voice.hold(false); H.entityVoice.hold(false); } }); const rest = () => { H.voice.hold(false); H.entityVoice.hold(false); held = false; loose(); keys.clear(); joy.x = joy.y = 0; joy.on = joy.at = null; }; addEventListener('blur', rest); document.addEventListener('visibilitychange', rest); addEventListener('contextmenu', e => e.preventDefault());
     // mouse: left uses, right lists. Touch: drag walks, tap uses, hold lists
     const at = e => [Math.floor(e.clientX / H.px), Math.floor(e.clientY / H.px)]; let last = { t: 0, x: 0, y: 0 }, timer = 0;
     addEventListener('pointerdown', e => {
@@ -441,7 +442,9 @@
     const lift = e => { held = false; loose('touch'); clearTimeout(timer); const [x, y] = at(e); if (joy.at) { if (e.pointerId !== joy.at.id) return; const tap = !joy.on && e.type === 'pointerup'; joy.at = joy.on = null; joy.x = joy.y = 0; if (tap) click(x, y); } else H.ui.up(x, y); if (e.pointerType !== 'mouse') { mouse.x = mouse.y = -99; H.ui.move(-99, -99); } }; addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
     addEventListener('wheel', e => { H.ui.wheel(e.deltaY); }, { passive: true });
     const pad = () => { const p = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(Boolean); if (!p) return; const [x, y] = p.axes; if (Math.hypot(x, y) > .25) { joy.x = x; joy.y = y; joy.pad = 1; } else if (joy.pad) joy.x = joy.y = joy.pad = 0; const b = p.buttons[0] && p.buttons[0].pressed; if (!b && joy.b) loose('pad'); if (b && !joy.b) { if (mode === 'open') { H.pad = true; H.touch = false; if (intro.t === null) H.skip(); else hush('pad'); } else if (mode === 'menu' || paused) H.front.key('Enter'); else act(); } joy.b = b; };
-    let t0 = performance.now(); const loop = n => { const dt = Math.min(.05, (n - t0) / 1000); t0 = n; pad(); tick(dt); draw(); requestAnimationFrame(loop); };
+    let t0 = performance.now(); const loop = n => { const dt = Math.min(.05, (n - t0) / 1000); t0 = n; pad(); tick(dt); H.voice.update(mode === 'play' && !end, Q, W.me);
+      H.entityVoice.update(mode === 'play' && !paused && !end, Q, W.me);
+      draw(); requestAnimationFrame(loop); };
     const add = { step: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) tick(dt); draw(); }, keys, joy, cam: () => cam, act, use, under: pick, click, point: (x, y) => { mouse.x = x; mouse.y = y; H.ui.move(x, y); }, near: () => near, things: () => things, canUse, blocked, floorZ, riding: () => ride, info: () => ({ fade, fading, talk: !!talk, armed, started: mode === 'play', hover, mode, paused, pose, end, aim, sign, held, pan, share: share(), auto: !!auto }), tuck, bright, know, caught: heard.reached, lamp, idle: v => { idle = v; }, clock: () => vt };
     for (const k in add) { if (k in H) throw Error(`HUM.${k} is already something else`); H[k] = add[k]; }
     if (!H.TEST) requestAnimationFrame(loop); else { fade = 1; fading = null; H.ready = true; }

@@ -91,7 +91,7 @@
     }
     const list = f => {
       const S = H.set, bar = k => ({ bar: S[k], left: () => { S[k] = Math.max(0, S[k] - 1); H.useSet(); }, right: () => { S[k] = Math.min(10, S[k] + 1); H.useSet(); }, go: () => { S[k] = (S[k] + 1) % 11; H.useSet(); } }), back = { t: 'Back', go: () => open('main') };
-      if (page === 'settings') return [{ t: 'Music', ...bar('music') }, { t: 'Effects', ...bar('fx') }, { t: 'Skip the opening', val: S.skip ? 'Yes' : 'No', go: () => { S.skip = +!S.skip; H.useSet(); } }, back];
+      if (page === 'settings') return [{ t: 'Music', ...bar('music') }, { t: 'Effects', ...bar('fx') }, { t: 'Skip the opening', val: S.skip ? 'Yes' : 'No', go: () => { S.skip = +!S.skip; H.useSet(); } }, ...(H.voice.available ? [{ t: 'Voice (hold V)', val: H.voice.enabled ? 'On' : 'Off', go: H.voice.toggle }] : []), ...(H.entityVoice?.available ? [{ t: 'Entities can hear and repeat you', val: H.entityVoice.enabled ? 'On' : 'Off', go: H.entityVoice.toggle }] : []), back];
       if (page === 'controls' || page === 'credits') return [back];
       if (page === 'sure') return [{ t: 'Keep it', go: () => open('main') }, { t: 'Erase it and start again', go: () => { open('main'); H.begin(true); } }];
       const net = H.net, signed = net?.live;
@@ -125,7 +125,7 @@
         const note = (s, x, y, a, col) => { c.globalAlpha = a * a; for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1, 2]) text(s, x + dx, y + dy, '#14283a'); c.globalAlpha = a; text(s, x, y, col); c.globalAlpha = 1; };      // over a bright sky
         const bars = k => { const h = Math.round(VH * .10 * k); if (h > 0) { rect(0, 0, VW, h, '#020203'); rect(0, VH - h, VW, h, '#020203'); } };
         if (f.open) {                              // over the opening: what to press, low on the screen, gone as soon as you have
-          bars(f.bars); const ask = f.since === null ? Math.max(0, Math.min(1, (f.shown - 1) * 1.4)) : Math.max(0, 1 - f.since * 3), k = f.since === null ? .80 + .20 * Math.sin(f.t * 2.2) : 1; if (ask > 0) { const s = H.touch ? 'Tap to begin' : 'Click to begin'; note(s, mid(s), VH > VW ? Math.round(VH * .70) : VH - 14, ask * k, '#fffbe6'); }
+          if (f.tv) H.tv.draw(c, VW, VH, f.tv, f.bars, f.pic, f.t); else bars(f.bars); const ask = f.since === null ? Math.max(0, Math.min(1, (f.shown - 1) * 1.4)) : Math.max(0, 1 - f.since * 3), k = f.since === null ? .80 + .20 * Math.sin(f.t * 2.2) : 1; if (ask > 0) { const s = H.touch ? 'Tap to begin' : 'Click to begin'; note(s, mid(s), VH > VW ? Math.round(VH * .70) : VH - 14, ask * k, '#fffbe6'); }
           const hint = f.since === null ? 0 : Math.max(Math.min(1, f.nudge * 8, (2.6 - f.nudge) * 2), Math.min(1, f.hold * 8)); if (hint > 0) { const s = H.touch ? 'Hold to skip' : H.pad ? 'Hold A to skip' : 'Hold Space to skip', w = width(s), x = VW - w - 10, y = VH - 10; note(s, x, VH - 21, hint * (.7 + .3 * Math.min(1, f.hold * 8)), '#fffbe6'); c.globalAlpha = hint * .8; rect(x - 1, y - 1, w + 2, 5, '#14283a'); c.globalAlpha = hint * .35; rect(x, y, w, 3, '#fffbe6'); c.globalAlpha = hint; rect(x, y, Math.round(w * Math.min(1, f.hold)), 3, '#fffbe6'); c.globalAlpha = 1; } return;
         }
         if (!f.pause && f.title !== null && f.title < 1.6) bars((1 - Math.min(1, f.title / 1.4) ** 2) * f.bars); else if (!f.pause && f.title === null) bars(f.bars);

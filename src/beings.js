@@ -5,6 +5,37 @@
   const H = g.HUM, N = H.grid, D = H.beings = {}, SHIFT = 300;   // who is where is drawn again every five minutes, if you have been away
   const apart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), head = (b, p) => Math.atan2(p.y - b.y, p.x - b.x);
 
+  const voices = new WeakMap(), suggestions = new WeakMap();
+  const nameWord = name => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9' ]+/g, ' ').trim();
+  D.hearVoice = (list, speaker, event, players, t) => {
+    if (event.kind === 'quiet') {
+      for (const b of list) if (b.k === 'smiler' && voices.get(b)?.source === speaker.id) voices.delete(b);
+    } else if (event.kind === 'loud') {
+      const b = list.filter(b => b.k === 'smiler' && b.mode !== 'gone' && !b.lost)
+        .sort((a, b) => apart(a, speaker) - apart(b, speaker))[0];
+      if (b) voices.set(b, { source: speaker.id, x: speaker.x, y: speaker.y, until: t + 9 });
+    } else if (event.kind === 'word') {
+      const target = players.find(p => nameWord(p.name) === event.word);
+      if (target) for (const b of list) if (b.k === 'stealer' && b.wears) {
+        voices.set(b, { source: speaker.id, target: target.id, until: t + 12 });
+      }
+    }
+  };
+  D.forgetVoice = (list, id) => {
+    for (const b of list) {
+      const signal = voices.get(b);
+      if (signal?.source === id || signal?.target === id) voices.delete(b);
+      suggestions.delete(b);
+    }
+  };
+  D.suggestVoice = (b, plan, t) => suggestions.set(b, { intent: plan.intent, until: t + 5 });
+  function voiceCue(b, t) {
+    const signal = voices.get(b), plan = suggestions.get(b);
+    if (plan?.until > t && ['wait', 'leave'].includes(plan.intent)) return;
+    if (signal?.until > t) return signal;
+  }
+  D.voiceTarget = (b, t) => b.wears ? voiceCue(b, t)?.target : undefined;
+
   D.KINDS = {
     // Entity 3. From the wiki: teeth and white eyes in the dark; comes to light; attacks if you run or make noise; eye contact holds it
     smiler: { name: 'Smiler', source: 'entity-3', levels: { 'LEVEL 1': .55, 'LEVEL 2': .50 }, look: 'smiler', glow: 1, creep: 1.5, rush: 4.5, touch: .75, dark: .15,
@@ -15,10 +46,12 @@
         if (lit && b.a <= 0) { b.mode = 'gone'; b.until = c.t + 20; return; }
         const looked = sees && !m.run && N.apart(m.aim, head(m, b)) < .62, held = looked && !m.torch && d > .5; b.held = held ? (b.held || 0) + dt : Math.max(0, (b.held || 0) - dt * 2);
         const lure = (m.torch ? (sees ? .95 : .25) * Math.max(0, 1 - d / 13) + (looked ? .35 : 0) : 0) + (m.run ? 1.7 * Math.max(0, 1 - d / 11) : m.moving && !m.slow && !held ? .5 * Math.max(0, 1 - d / 5) : 0) + (d < 1.8 && !held ? 1 : 0);
+        const noise = voiceCue(b, c.t);
         b.heat = Math.max(0, Math.min(3.2, (b.heat || 0) + (lure - (held ? .75 : .16)) * dt)); if (m.safe && !m.torch) b.heat = Math.max(0, b.heat - dt);
         b.mode = b.heat > 1.9 ? 'rush' : b.heat > .45 ? 'creep' : 'lurk';
         if (b.held > 2.2 && b.heat <= .45 && d > 2.4) { b.mode = 'gone'; b.until = c.t + 70 + H.hash(Math.floor(c.t), 3) * 60; return; }      // it lets you go
         if (b.held < .3 && b.mode !== 'lurk' && !lit) D.toward(b, m, (b.mode === 'rush' ? K.rush : K.creep) * dt, c, (x, y) => c.lit(x, y) < K.dark, .12);
+        else if (noise && b.mode === 'lurk' && !lit && !held) D.toward(b, noise, K.creep * dt, c, (x, y) => c.lit(x, y) < K.dark, .12);
         b.z = Math.max(N.floor(c.q, b.x, b.y), -.2) + .08 + Math.sin(c.t * 1.3 + b.n * 2) * .05; if (d < K.touch && b.mode !== 'lurk' && b.held < .3 && b.a > .5) return 'reached';
       } },
     // Entity 10. From the wiki: tall, pale yellow, sunken white eyes; wanders and ignores you until it is hungry or provoked; hunts people who are alone; wears them
@@ -70,7 +103,7 @@
     // when the lights fail, the dark fills up
     if (c.out && L.out !== c.out) { L.out = c.out; if (c.q.room.level in D.KINDS.smiler.levels) for (let k = 0; k < 2 && c.rand() < .75 - k * .35; k++) { const p = D.spot(c, 'smiler', 5); if (p) L.list.push(make(c, 'smiler', p, L.list.length)); } }
     for (const b of [...L.list]) {
-      if (b.wears && c.t > b.off) { const ps = b.has; b.wears = b.has = null; b.hun = .2; on.shed(b, ps); }               // the suit only lasts so long. Then your things are on the floor
+      if (b.wears && c.t > b.off) { voices.delete(b); const ps = b.has; b.wears = b.has = null; b.hun = .2; on.shed(b, ps); }               // the suit only lasts so long. Then your things are on the floor
       const x = b.x, y = b.y, r = D.KINDS[b.k].think(b, dt, c); if (b.k !== 'smiler') b.z = N.floor(c.q, b.x, b.y); b.went = Math.hypot(b.x - x, b.y - y); b.step = (b.step || 0) + b.went; if (r) on[r](b);
     }
   };

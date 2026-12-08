@@ -72,11 +72,20 @@
         const r = .92 + Math.random() * .16; if (k === 'wood') { const low = v > .6; knock((low ? 290 : 430) * r, .07, .10 * v); knock((low ? 705 : 1090) * r, .035, .045 * v); puff(420, .12, .16 * v); } else if (k === 'kick') { puff(260, .10, .34 * v); knock(330 * r, .05, .07 * v); } else puff(700, .10, .07 * v);
       },
       tick() { S.hit(.02, 3200, 4, .10, 'bandpass'); },
+      // the opening's television. stop: the recorder's mechanism lets go of the tape, which hisses as the picture tears. off: the set goes, a thump and the high note of the tube dying away
+      tape(k) {
+        if (!a) return; if (k === 'stop') { S.hit(.05, 2400, 2.5, .10, 'bandpass'); S.hit(.14, 170, .9, .30); S.tone(110, 70, .12, .07, 'triangle', .02); S.hit(.45, 3600, .5, .045, 'bandpass', x => (x < .1 ? x / .1 : 1) * Math.pow(1 - x, 1.4)); return; }
+        S.hit(.22, 110, .8, .32); S.tone(240, 48, .18, .05, 'sine', .01); S.tone(7600, 5200, .55, .012, 'sine', .02); S.hit(.08, 900, 1.2, .06, 'bandpass');
+      },
       turned() { S.hit(.5, 320, 3, .34, 'bandpass', x => Math.sin(x * 60) ** 2 * (1 - x)); },
       caught(k) { if (!a) return; S.hit(1.4, k === 'smiler' ? 900 : 160, 1.2, .8, k === 'smiler' ? 'bandpass' : 'lowpass', x => (x < .04 ? x / .04 : Math.pow(1 - x, 2))); },
       ready(name) { if (name) load(name); },
       cue(name, from) { if (!name || name === track) return; const q = load(name); if (q.cued === from || q.v > 0) return; q.from = q.cued = from; seek(q); },      // wound to its place before it is wanted, so that it starts at once
       level(k, v) { vol[k] = v; if (k === 'fx' && out) out.gain.setTargetAtTime(H.muted ? 0 : .7 * v, a.currentTime, .03); },
+      voiceBus(wake = false) {
+        if (wake) { S.start(); if (a?.state === 'suspended') a.resume().catch(() => {}); }
+        return a && { context: a, output: out };
+      },
       get awake() { return !!a && a.state === 'running'; }, get playing() { return track; },
       deep(v) { if (subG) subG.gain.setTargetAtTime(v * .42, a.currentTime, .5); },
       drop() { if (!a) return; const o = a.createOscillator(), k = a.createGain(), t = a.currentTime, f = 900 + Math.random() * 900; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.7, t + .05); k.gain.setValueAtTime(.0001, t); k.gain.exponentialRampToValueAtTime(.05, t + .008); k.gain.exponentialRampToValueAtTime(.0001, t + .12); o.connect(k); k.connect(dry); o.start(t); o.stop(t + .15); },
