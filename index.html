@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Backrooms Online</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <meta name="claude:search" content="Backrooms Online is an isometric pixel-art exploration game set in the Backrooms. You walk a yellow hazmat suit through connected levels: endless wallpapered halls, a concrete loading bay, brick service tunnels, an abandoned office, a red and gold hotel, white-tiled poolrooms, a black ocean, lawns in the sky and half-buried desert rooms. Walk with WASD; click to search containers, open doors and manage a backpack. A flashlight, rooms that go dark where you cannot see, and two entities from the wiki: Smilers and Skin-Stealers. Progress is saved in the browser. Liminal space, poolrooms, grassrooms, survival, Project Zomboid style controls.">
 <style>
   html, body { margin: 0; height: 100%; background: #05060a; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -11,11 +13,24 @@
   #ui { pointer-events: none; }
   #fail { position: fixed; inset: 0; display: grid; place-items: center; color: #e4dac6; font: 16px/1.5 ui-monospace, Menlo, monospace; text-align: center; padding: 2rem; }
   #fail[hidden] { display: none; }
+  #online-name { width: min(240px, 80vw); background: #17151b; color: #f7e9c4; border: 1px solid #b98f3e; font: 16px ui-monospace, Menlo, monospace; }
+  #online-name::backdrop { background: #05060abf; }
+  #online-name form { display: grid; gap: 10px; }
+  #online-name input, #online-name button { padding: 6px; background: #25222d; color: inherit; border: 1px solid #6a6268; font: inherit; }
+  #online-name input { width: 100%; box-sizing: border-box; user-select: text; -webkit-user-select: text; }
+  #online-name button:focus-visible, #online-name input:focus-visible { outline: 1px solid #e9b548; }
 </style>
 </head>
 <body>
 <canvas id="view"></canvas><canvas id="ui"></canvas>
 <p id="fail" hidden>This needs WebGL 2, which this browser has turned off or does not support.</p>
+<dialog id="online-name" aria-labelledby="online-name-label">
+  <form method="dialog">
+    <label id="online-name-label" for="player-name">Your name</label>
+    <input id="player-name" name="player" maxlength="16" required autofocus>
+    <div><button value="join">Join</button> <button value="cancel" formnovalidate>Cancel</button></div>
+  </form>
+</dialog>
 <script src="assets/hazmat.js"></script>
 <script src="assets/hazmat_pack.js"></script>
 <script src="assets/stealer.js"></script>
@@ -60,6 +75,8 @@
 <script src="rooms/case-inside.js"></script>
 <script src="rooms/_catalogue.js"></script>
 <script src="rooms/_catalogue2.js"></script>
+<script src="net/net.js"></script>
+<script src="src/online.js"></script>
 <script src="src/game.js"></script>
 <script>HUM.TEST = /[?&]test/.test(location.search); HUM.boot();</script>
 </body>

@@ -25,7 +25,7 @@
   const at = (s, t) => { if (!s.length) return null; if (t <= s[0][0]) return s[0]; for (let k = s.length - 1; k > 0; k--) if (t >= s[k - 1][0]) { const a = s[k - 1], b = s[k], u = Math.min(1, (t - a[0]) / Math.max(1e-3, b[0] - a[0])); return [t, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u]; } return s[s.length - 1]; };
   const peer = d => {
     let p = peers.get(d.id); if (!p) peers.set(d.id, p = { id: d.id, s: [], step: 0 }); if (p.room !== d.room) p.s = [];
-    Object.assign(p, { name: d.name ?? p.name, col: d.col ?? p.col, room: d.room, dir: d.dir ?? p.dir, look: d.look || p.look || 'hazmat', torch: d.torch, aim: d.aim, net: d.anim || p.net || ['idle', 0] }); p.tint = NT.TINT[p.col] || null;
+    Object.assign(p, { name: d.name ?? p.name, col: d.col ?? p.col, room: d.room, dir: d.dir ?? p.dir, look: d.look || p.look || 'hazmat', torch: d.torch, aim: d.aim, net: d.anim || p.net || ['idle', 0] }); p.tint = NT.TINT[p.col] || null; p.anim ??= p.net;
     if (d.x !== undefined) { p.s.push([now(), d.x, d.y, d.z || 0]); if (p.s.length > 6) p.s.shift(); if (p.x === undefined) Object.assign(p, { x: d.x, y: d.y, z: d.z || 0 }); }
   };
   // {id, name, col, tint, room, x, y, z, dir, anim: [k, frame], look}. The same object every frame, so the game can keep things on it

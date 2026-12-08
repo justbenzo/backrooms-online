@@ -13,18 +13,28 @@
 
   const px = (x, y, z) => N.px(Q, x, y, z), cellAt = (x, y) => N.cell(Q, x, y), floorZ = (x, y) => N.floor(Q, x, y);
   const look = () => W.me.pack ? 'hazmat_pack' : 'hazmat';
+  const live = () => H.net && H.net.live;
+  let reachUntil = 0;
+  const unreachable = "Can't reach the server";
+  const drawFront = front => {
+    H.ui.draw({ t: vt, front });
+    if (vt < reachUntil) {
+      const { shade, width } = H.ui.pen;
+      shade(unreachable, Math.round((H.ui.W - width(unreachable)) / 2), H.ui.H - 24, '#fffbe6');
+    }
+  };
 
   H.enter = (id, at, keep) => {
-    const was = Q && W.room !== id ? D.leave(know(), id) : null; if (Q) R.unload(Q);
+    const was = Q && W.room !== id && !live() ? D.leave(know(), id) : null; if (Q) R.unload(Q);
     Q = H.compile(H.get(id)); R.load(Q); H.Q = Q; W.room = id; const m = W.me;
     if (!keep || blocked(m.x, m.y)) { const e = (at && (typeof at === 'object' ? at : Q.entries[at])) || Q.room.start || Object.values(Q.entries)[0]; Object.assign(m, { x: e.x, y: e.y, dir: e.dir || 0 }); unstick(); }
     m.z = floorZ(m.x, m.y); anim = { k: 'idle', f: 0 }; pose = auto = ride = null; found(id, Q.room); keys.clear(); armed = false; hover = null; aim = N.turn(m.dir); ghosts = []; pw = Q.lights.map(power); slow = [...pw]; near0 = null; ray0 = [];
     if (!W.floor[id]) W.floor[id] = Q.floor.map(([i, x, y, n]) => ({ i, n: n || 1, x, y, ...(H.items[i].cap ? { inv: [] } : {}) }));
-    lay(); D.enter(know()); chase = was && { ...was, x: m.x, y: m.y }; camera(); if (H.ui) H.ui.title(Q.room.level, Q.room.name, !W.seen[id]); W.seen[id] = 1; dirty = 1;
+    lay(); if (live()) H.net.onEnterRoom(id); else D.enter(know()); chase = was && { ...was, x: m.x, y: m.y }; camera(); if (H.ui) H.ui.title(Q.room.level, Q.room.name, !W.seen[id]); W.seen[id] = 1; dirty = 1;
     if (H.sound) H.sound.room(Q.th, Q.lights.length, Q.room.music || Q.th.music);
   };
   // a level counts as found once anyone has stood in it. The Hub's doors open on what is found
-  const found = (id, r) => { const l = r ? r.level : (/^l(\d+)~/.exec(id) || [])[1] !== undefined && 'LEVEL ' + /^l(\d+)~/.exec(id)[1]; if (l) W.flags['lv:' + l] = 1; };
+  const found = (id, r) => { const l = r ? r.level : (/^l(\d+)~/.exec(id) || [])[1] !== undefined && 'LEVEL ' + /^l(\d+)~/.exec(id)[1]; if (l) { const k = 'lv:' + l; W.flags[k] = 1; H.net && H.net.onFlag(k); } };
   function unstick() { const m = W.me; if (!blocked(m.x, m.y) && floorZ(m.x, m.y) > -90) return; for (let r = .2; r < 3; r += .2) for (let a = 0; a < 12; a++) { const x = m.x + Math.cos(a * .52) * r, y = m.y + Math.sin(a * .52) * r; if (!blocked(x, y) && floorZ(x, y) > -90 && !(Q.th.wz !== undefined && floorZ(x, y) < Q.th.wz - .64)) { m.x = x; m.y = y; return; } } }
   H.mapToggle = () => { if (mode === 'play' && !end) mapOn = !mapOn; };
   const go = (to, at) => { if (fading || end) return; talk = null; H.ui && H.ui.close(); fading = { to, at, d: -1 }; };   // a gate only fires after you have stepped off it
@@ -44,6 +54,7 @@
   const pile = () => W.floor[W.room];
   function lay() {                                    // work out once where each one is drawn and how much of each light reaches it
     things = pile().map(p => { const z = Math.max(floorZ(p.x, p.y), -9), [a, b] = px(p.x, p.y, z); return { pile: p, x: p.x, y: p.y, z, a: a - 8, b: b - 13, icon: H.items[p.i].n, w: N.reach(Q, p.x, p.y, z + .2) }; });
+    if (H.net) H.net.onFloorChange(W.room);
   }
   function drop(p) {                                  // at your feet, on floor you could reach
     const same = pile().find(q => q.i === p.i && !q.inv && !p.inv && dist(q) < .8 && q.n + p.n <= H.items[p.i].stack); if (same) { same.n += p.n; return; }
@@ -91,11 +102,11 @@
   function use(s) {
     if (fading || talk || end) return; if (s.pile) { const i = hold('floor').list.indexOf(s.pile); face(s.pile.x, s.pile.y); if (s.pile.i === 'suitcase') { H.unpack(s.pile); return; } if (H.items[s.pile.i].wear && !W.me.pack) H.wear('floor', i); else H.grab('floor', i); return; }
     face(s.mx ?? s.x, s.my ?? s.y); const F = W.flags; dirty = 1;
-    if (s.takes) { if (!F[s.flag] && B.spend(W.me, s.takes)) { F[s.flag] = 1; H.sound && H.sound.power(); say(s.done); } else say(F[s.flag] ? s.done : s.say); return; }
+    if (s.takes) { if (!F[s.flag] && B.spend(W.me, s.takes)) { F[s.flag] = 1; H.net && H.net.onFlag(s.flag); H.sound && H.sound.power(); say(s.done); } else say(F[s.flag] ? s.done : s.say); return; }
     if (s.need && !F[s.need]) { H.sound && H.sound.rattle(); say(s.shut); return; }
-    if (s.key && !F[s.id]) { if (!B.count(W.me, s.key)) { H.sound && H.sound.rattle(); say(s.shut); return; } F[s.id] = 1; H.ui.toast(`${H.items[s.key].name} turns`); }
+    if (s.key && !F[s.id]) { if (!B.count(W.me, s.key)) { H.sound && H.sound.rattle(); say(s.shut); return; } F[s.id] = 1; H.net && H.net.onFlag(s.id); H.ui.toast(`${H.items[s.key].name} turns`); }
     if (s.store) { H.sound && H.sound.rustle(); H.ui.bag(true, s.id); return; }
-    if (s.sets) { W.flags[s.sets] = s.lasts ? W.t + s.lasts : 1; H.sound && H.sound.power(); if (s.say) say(s.say); return; }
+    if (s.sets) { W.flags[s.sets] = s.lasts ? W.t + s.lasts : 1; H.net && H.net.onFlag(s.sets, W.flags[s.sets]); H.sound && H.sound.power(); if (s.say) say(s.say); return; }
     if (s.ride) { const on = () => mount(s); if (s.say && !W.read[s.id]) { W.read[s.id] = 1; say(s.say, on); } else on(); return; }
     const leave = () => { if (!s.to) return; H.sound && H.sound.door(); if (s.to[0] === '@') { const [to, at] = outOfCase(s); go(to, at); } else go(s.to, s.at); };
     if (s.say) { W.read[s.id] = 1; say(s.say, leave); } else leave();
@@ -232,7 +243,8 @@
     if (Q.th.view && (!near0 || Math.hypot(near0[0] - m.x, near0[1] - m.y) > .02) || lamp() && !near0) { near0 = [m.x, m.y]; N.rays(Q, m.x, m.y, rays); } else if (lamp() && Math.hypot(near0[0] - m.x, near0[1] - m.y) > .02) { near0 = [m.x, m.y]; N.rays(Q, m.x, m.y, rays); }
     vk += ((started && !(pose && pose.k !== 'wake') ? 1 : 0) - vk) * Math.min(1, dt * 2.5);
     // anyone else
-    if (started && !fading) {
+    if (live()) H.net.onTick({ ...know().me, z: m.z, dir: m.dir, anim: [anim.k, anim.c || 0], look: look() });
+    else if (started && !fading) {
       const c = know(); D.tick(dt, c, heard); if (end) return;
       if (chase && W.t > chase.at) { if (W.room === chase.to) D.add(c, 'stealer', [chase.x, chase.y], { ...chase.b, x: chase.x, y: chase.y, z: floorZ(chase.x, chase.y), mode: 'hunt', saw: W.t, last: [m.x, m.y], a: 0 }); chase = null; H.sound && H.sound.door(); }
     }
@@ -265,14 +277,19 @@
     const A = g.LOOKS[look()], m = W.me, [fx, fy] = px(m.x, m.y, m.z), on = Q.th.fails ? share() : 1, amb = Q.th.amb.map(c => c * (.26 + .74 * on)), ok = canUse(hover), hs = hover && !hover.pile ? Q.spots.indexOf(hover) + 1 : 0, k = lamp(); Q.lights.forEach((l, i) => { const t = vis(l, m.x, m.y, Math.max(m.z, 0) + 1.2); vs[i] += (t - vs[i]) * .3; });
     const glow = Q.th.sight || (on < .98 ? [.060, .062, .070, 3.6].map((v, i) => i < 3 ? v * (1 - on) : v) : null);
     const folk = ghosts.filter(b => (b.a ?? 1) * (b.sure || 0) > .03).map(b => { const v = D.look(b, vt), t = b.k === 'smiler' ? 0 : beam(b.x, b.y); return { ...v, x: b.x, y: b.y, z: b.z, foot: px(b.x, b.y, b.z), a: (b.a ?? 1) * b.sure * (b.k === 'smiler' && lamp() && beam(b.x, b.y) > .3 ? .55 : 1), vis: Q.lights.map(l => vis(l, b.x, b.y, Math.max(b.z, 0) + 1.2)), plus: [t * 1.0, t * .94, t * .8].map(q => q * 1.5 + (1 - on) * .02) }; });
+    if (live()) for (const o of H.net.others(W.room)) {
+      o.sure = Math.max(0, Math.min(1, (o.sure || 0) + (sees(o.x, o.y) ? .3 : -.25))); if (o.sure < .03) continue;
+      const A2 = g.LOOKS[o.look] || g.LOOKS.hazmat, t = beam(o.x, o.y);
+      folk.push({ look: o.look, cell: [(A2[o.anim[0]] || A2.idle)[0] + (o.anim[1] || 0), o.dir], x: o.x, y: o.y, z: o.z, foot: px(o.x, o.y, o.z), a: o.sure, vis: Q.lights.map(l => vis(l, o.x, o.y, Math.max(o.z, 0) + 1.2)), plus: [t, t * .94, t * .8].map(q => q * 1.5), tint: o.tint });
+    }
     return { cam, t: vt, stir, look: look(), beast: beast(), hot: hs, hotNear: ok, amb, sight: glow, lc: Q.lights.flatMap((l, i) => l.c.map(c => c * pw[i])), vis: [...vs].slice(0, Q.lights.length), em: [1, ...Array.from({ length: H.MAXL }, (_, i) => pw[i] ?? 0)], hero: [m.x, m.y, m.z], cell: [A[anim.k][0] + (anim.c || 0), m.dir], foot: [fx, fy], fade: end ? 0 : fade,
       rays: near0 ? rays : null, view: [near0 ? (Q.th.view || 0) * vk : 0, aim, 0, 0], torch: [aim, near0 ? k : 0, ...BEAM], folk,
       things: things.filter(t => t.seen !== false).map(t => { const b = beam(t.x, t.y) * .9; return { ...t, sx: t.a - cam[0], sy: t.b - cam[1], hot: t === hover ? (ok ? 2 : 1) : 0, L: [0, 1, 2].map(c => amb[c] * 1.8 + b + (glow ? glow[c] * Math.max(0, 1 - dist(t) / glow[3]) ** 2 : .05) + t.w.reduce((s, w, i) => s + w * pw[i] * Q.lights[i].c[c], 0)) }; }) };
   };
   function draw() {
     const started = mode === 'play', where = { level: Q.room.level, name: Q.room.name, time: W.play };
-    if (mode === 'open') { zoom(!gate && intro.shot() ? 1 : 0); const f = !gate && intro.frame(); if (f) R.draw(...f); H.ui.draw({ t: vt, front: gate ? { gate, t: vt } : f ? { shots: 1, t: intro.t } : { studio: intro.t, len: H.SHOW.studio } }); cursor('point'); return; }
-    R.draw(Q, frameState()); if (!H.ui) return; if (!started || paused) { H.ui.draw({ t: vt, front: { since: sign + H.SHOW.title - H.intro.HOME, title: sign >= 0 ? sign : null, pause: paused, saved, where, t: vt } }); cursor('point'); return; }
+    if (mode === 'open') { zoom(!gate && intro.shot() ? 1 : 0); const f = !gate && intro.frame(); if (f) R.draw(...f); drawFront(gate ? { gate, t: vt } : f ? { shots: 1, t: intro.t } : { studio: intro.t, len: H.SHOW.studio }); cursor('point'); return; }
+    R.draw(Q, frameState()); if (!H.ui) return; if (!started || paused) { drawFront({ since: sign + H.SHOW.title - H.intro.HOME, title: sign >= 0 ? sign : null, pause: paused, saved, where, t: vt }); cursor('point'); return; }
     const s = near && near !== hover && !talk && !fading && !pose && !H.ui.bagOn ? near : null, p = s && (s.pile ? px(s.x, s.y, s.z + .9) : px(s.mx ?? s.x, s.my ?? s.y, s.z)), ok = canUse(hover), m = W.me, left = Math.ceil(m.lamp / 60);
     H.ui.draw({ map: mapOn && { room: W.room, me: [m.x, m.y], t: vt, case: Object.entries(W.floor).flatMap(([r, l]) => l.filter(q => q.i === 'suitcase').map(q => ({ room: r, x: q.x, y: q.y })))[0] }, mark: p && [p[0] - cam[0], p[1] - cam[1]], t: vt, end, rest: !!pose, torch: B.count(m, 'torch') ? { on: m.on, k: m.lamp / CELL, left: m.lamp > 0 ? `about ${left} min left` : 'no battery' } : null, stick: joy.on && { x: joy.ox, y: joy.oy, dx: joy.dx, dy: joy.dy }, tip: hover && { t: label(hover), sub: !ok ? 'Too far away' : hover.to && W.seen[hover.to] ? 'To ' + H.get(hover.to).name.toLowerCase() : verb(hover), off: !ok } }); cursor(H.ui.over() ? 'point' : hover ? (ok ? 'use' : 'far') : 'point');
   }
@@ -291,13 +308,13 @@
   }
 
   // ---- saving: this browser only, and the game still runs where storage is not allowed
-  function save() { dirty = 0; if (H.TEST && !H.TEST_SAVE) return; try { localStorage.setItem(SAVE, JSON.stringify(W)); } catch (e) { } }
+  function save() { if (H.online && !H.net.used) return; dirty = 0; if (H.net && H.net.used) { H.net.save(); return; } if (H.TEST && !H.TEST_SAVE) return; try { localStorage.setItem(SAVE, JSON.stringify(W)); } catch (e) { } }
   function load() { if (H.TEST && !H.TEST_SAVE) return false; try { const s = JSON.parse(localStorage.getItem(SAVE)); if (!s || s.v !== W.v) return false; H.world(s.seed); if (!H.get(s.room)) return false; for (const l of [s.me.inv, s.me.pack ? s.me.pack.inv : [], ...Object.values(s.store), ...Object.values(s.floor)]) for (let i = l.length - 1; i >= 0; i--) if (!H.items[l[i].i]) l.splice(i, 1); const f = fresh(), old = s.me.lamp === undefined; s.play ??= s.t; s.life ??= {}; s.me = { ...f.me, ...s.me, on: 0 }; if (old) s.gift = 1; Object.assign(W, s); for (const id in W.seen) found(id, H.rooms[id]); return true; } catch (e) { return false; } }
   H.save = save; H.load = load;
   const gift = () => { if (!W.gift) return; delete W.gift; drop({ i: 'torch', n: 1 }); drop({ i: 'battery', n: 2 }); lay(); };   // a save from before there were flashlights
   H.begin = anew => {
     if (mode === 'open' || mode === 'play' && !anew) return; const menu = mode === 'menu'; mode = 'play'; paused = false; idle = 0;
-    if (anew && (saved || !menu)) { for (const k in W) delete W[k]; Object.assign(W, fresh()); H.world(W.seed); H.enter(H.order[0]); tuck(); pan = 1; fade = 0; fading = { d: 1 }; } saved = true;
+    if (anew && !(H.net && H.net.used) && (saved || !menu)) { for (const k in W) delete W[k]; Object.assign(W, fresh()); H.world(W.seed); H.enter(H.order[0]); tuck(); pan = 1; fade = 0; fading = { d: 1 }; } saved = true;
     wakeSound(); if (H.sound) H.sound.cue(null); up(); H.ui && H.ui.title(Q.room.level, Q.room.name, true); save();
   };
 
@@ -308,12 +325,31 @@
     H.R = R; H.figures(); const pic = s => typeof s === 'string' ? img(s) : s; for (const k in g.LOOKS) R.addLook(k, ...await Promise.all([pic(g.LOOKS[k].color), pic(g.LOOKS[k].normal)]));
     const sheet = H.iconSheet(); R.setIcons(sheet); H.ui = H.UI($('#ui'), sheet); H.front = H.Front(H.ui); H.loadSet(); if (H.Sound) { H.sound = H.Sound(); H.useSet(); } intro = H.Intro(R); H.intro = intro; fit();
     const q = new URLSearchParams(location.search), want = q.get('room'); saved = !want && load(); if (q.get('seed')) W.seed = +q.get('seed'); H.world(W.seed); H.enter(want && H.get(want) ? want : saved ? W.room : H.order[0], q.get('at'), saved); gift(); if (!want) tuck(); else pan = 0;
+    let optIn, name;
+    try { optIn = localStorage.getItem('hum-online'); name = localStorage.getItem('hum-name'); } catch (e) { }
+    if (H.net && (q.has('net') || optIn === '1')) {
+      H.online = true;
+      const say = s => H.ui && H.ui.toast(s);
+      const fail = () => {
+        if (!H.online) return;
+        clearTimeout(timer); H.online = false; H.net.close();
+        if (mode === 'play' && !paused) say(unreachable); else reachUntil = vt + 4;
+      };
+      const timer = setTimeout(fail, 6000);
+      H.net.on('welcome', w => { clearTimeout(timer); H.enter(w.room, null, !w.fresh); if (w.fresh) tuck(); save(); })
+        .on('floor', id => { if (Q && id === W.room) lay(); })
+        .on('chat', m => say(`${m.name}: ${m.text}`)).on('join', p => say(`${p.name} is here`)).on('leave', p => p.name && say(`${p.name} has gone`))
+        .on('full', () => say('That world is full')).on('close', () => { if (H.net.used) say('Lost the server'); else fail(); });
+      const local = /^https?:$/.test(location.protocol) && (location.port || location.host === new URL(H.SERVER).host);
+      const url = local ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws` : H.SERVER;
+      try { H.net.connect(url, q.get('name') || name || 'someone'); } catch (e) { fail(); }
+    }
     const show = H.TEST ? q.has('intro') : !want; if (show) { mode = 'open'; gate = true; if (H.sound) { H.sound.ready(H.SHOW.track); if (!H.TEST) try { const C = g.AudioContext || g.webkitAudioContext, a = new C(); setTimeout(() => { if (a.state === 'running' && gate) H.skip(); a.close(); }, 250); } catch (e) { } } } else sign = 9;
     addEventListener('resize', fit); addEventListener('pagehide', () => mode === 'play' && save());
     addEventListener('keydown', e => {
       if (e.metaKey || e.ctrlKey || e.altKey) return; if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault(); if (e.repeat) return; const c = e.code;
       idle = 0; if (['ShiftLeft', 'ShiftRight'].includes(c) && mode !== 'play') return; if (mode === 'open') { H.skip(); return; } if (mode === 'menu' || paused) { if (c === 'KeyN') H.sound && H.sound.mute(); else if (!H.front.key(c) && c === 'Escape' && paused) H.pause(false); return; } if (end) return;
-      if (c === 'KeyN') H.sound && H.sound.mute(); else if (c === 'KeyM') H.mapToggle(); else if (c === 'Tab' || c === 'KeyI') { if (!talk) H.ui.bag(); } else if (c === 'Escape') { if (talk) H.ui.next(); else if (mapOn) mapOn = false; else if (!H.ui.close()) H.pause(true); } else if (c === 'KeyF') H.torch(); else if (c === 'KeyC') H.hide(); else if (['KeyE', 'Space', 'Enter'].includes(c)) act(); else keys.add(c);
+      if (c === 'KeyN') H.sound && H.sound.mute(); else if (c === 'KeyM') H.mapToggle(); else if (c === 'Tab' || c === 'KeyI') { if (!talk) H.ui.bag(); } else if (c === 'Escape') { if (talk) H.ui.next(); else if (mapOn) mapOn = false; else if (!H.ui.close()) H.pause(true); } else if (c === 'KeyF') H.torch(); else if (c === 'KeyT' && live()) { keys.clear(); const s = prompt('Say something'); if (s) H.net.chat(s); } else if (c === 'KeyC') H.hide(); else if (['KeyE', 'Space', 'Enter'].includes(c)) act(); else keys.add(c);
     });
     addEventListener('keyup', e => keys.delete(e.code)); const rest = () => { held = false; keys.clear(); joy.x = joy.y = 0; joy.on = joy.at = null; }; addEventListener('blur', rest); document.addEventListener('visibilitychange', rest); addEventListener('contextmenu', e => e.preventDefault());
     // mouse: left uses, right lists. Touch: drag walks, tap uses, hold lists

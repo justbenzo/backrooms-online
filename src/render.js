@@ -130,7 +130,7 @@ void main(){ ivec2 v=ivec2(int(gl_FragCoord.x),uRes.y-1-int(gl_FragCoord.y)), w=
   ${'float mx=max(max(c.r,c.g),c.b); c*=(1.+mx*.10)/(1.+mx*.52); c*=1.14;'} o=vec4(sqrt(clamp(c,0.,1.)),1); }`;
 
   // anyone else in the room: same sheets and the same light as the player, one quad each. uAt.w fades by dither; uGlow is a thing that gives its own light
-  const FOLK = HEAD + `uniform sampler2D tP,tHC,tC,tN; uniform ivec2 uCam,uRes,uSize,uSpr,uMark; uniform ivec4 uCell,uFc; uniform vec4 uAt,uBox; uniform vec3 uLc[NL],uAmb,uPlus,uWater; uniform float uVis[NL],uWz,uHd,uGlow; out vec4 o;` + LIGHT + `
+  const FOLK = HEAD + `uniform sampler2D tP,tHC,tC,tN; uniform ivec2 uCam,uRes,uSize,uSpr,uMark; uniform ivec4 uCell,uFc; uniform vec4 uAt,uBox; uniform vec3 uLc[NL],uAmb,uPlus,uWater; uniform float uVis[NL],uWz,uHd,uGlow; uniform vec3 uTint; out vec4 o;` + LIGHT + `
 const int B[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); float bay(ivec2 w){ return (float(B[(w.x&3)+(w.y&3)*4])+.5)/16.; }
 vec3 lin(vec3 c){ return c*c*(c*.305+.695); }
 vec3 band(vec3 L, ivec2 w){ float m=max(max(L.r,L.g),L.b)+1e-5, s=sqrt(m); const float Q=11.; float q=floor(s*Q+.12+.76*bay(w))/Q; return L*(q*q/m); }
@@ -139,6 +139,7 @@ void main(){ ivec2 v=ivec2(int(gl_FragCoord.x),uRes.y-1-int(gl_FragCoord.y)), w=
   ivec2 h=w-uCell.zw; if(uHd>uAt.x+uAt.y&&h.x>=0&&h.y>=0&&h.x<uSpr.x&&h.y<uSpr.y&&texelFetch(tHC,uCell.xy+h,0).a>.5) discard;
   if(s.a<.5){ if(uGlow>0.||!fl||uAt.z<uWz) discard; vec2 e=(vec2(q)-vec2(uMark))/vec2(9.5,4.6); float d=dot(e,e); if(d>1.||(1.-d)*1.4<bay(w)) discard; o=vec4(0,0,0,.36); return; }
   if(uGlow>0.){ o=vec4(s.rgb*uGlow,1); return; }
+  if(uTint.r>=0.){ float l=dot(s.rgb,vec3(.299,.587,.114)), d=max(max(s.r,s.g),s.b)-min(min(s.r,s.g),s.b); s.rgb=mix(s.rgb,min(vec3(1),l*uTint*1.1),clamp(d*4.,0.,1.)); }
   vec3 nc=texelFetch(tN,uFc.xy+q,0).rgb*2.-1., n=normalize(vec3((nc.x+nc.y)*.7071,(nc.y-nc.x)*.7071,nc.z)), L=uAmb*2.2+uPlus, P=vec3(uAt.xy,uAt.z+1.3);
   for(int i=0;i<uN;i++){ vec3 d=uLp[i].xyz-P; float r2=dot(d,d), r=sqrt(r2); vec3 u=d/r; float lobe=dot(uLd[i],uLd[i])<.5?1.:max(dot(-u,uLd[i]),0.), wd=max(1.-pow(r/uLs[i].z,4.),0.); L+=uLc[i]*uVis[i]*lobe*wd*wd*uLs[i].w/(r2+1.6)*(.62+.70*max(dot(n,u)*.8+.2,0.))*1.05; }
   vec3 c=lin(s.rgb)*band(min(L,vec3(1.7)),w)*1.25; float z=uAt.z+float(uMark.y-q.y)/20.; if(uAt.z<uWz&&z<uWz) c=mix(c,c*uWater*2.4+uWater*.02,.75);
@@ -176,7 +177,7 @@ void main(){ ivec2 v=ivec2(int(gl_FragCoord.x),uRes.y-1-int(gl_FragCoord.y)), w=
       if (rest.length) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); }
       for (const t of rest) {                          // furthest first, so whoever is nearer covers whoever is behind
         const pr = t.look ? folk : spr, v = pr.u; if (pr !== on) { on = pr; gl.useProgram(pr.p); gl.uniform2i(v.uCam, s.cam[0], s.cam[1]); gl.uniform2i(v.uRes, VW, VH); gl.uniform2i(v.uSize, q.PW, q.PH); gl.uniform2i(v.uSpr, A.w, A.h); gl.uniform4i(v.uCell, ...cell); gl.uniform2f(v.uView, VW, VH); gl.uniform1f(v.uWz, q.th.wz ?? -99); gl.uniform3fv(v.uWater, (q.th.water || [0, 0, 0]).map(x => x * x)); gl.uniform1f(v.uHd, s.hero[0] + s.hero[1]); if (pr === folk) { lu(folk, q); gl.uniform3fv(v.uAmb, amb); if (s.lc.length) gl.uniform3fv(v.uLc, s.lc); } }
-        if (t.look) { const K = g.LOOKS[t.look], im = hero[t.look]; bind(folk, { tP: q.gpu.tP, tHC: hc.c, tC: im.c, tN: im.n }); gl.uniform4f(v.uBox, t.foot[0] - K.ax - s.cam[0], t.foot[1] - K.ay - s.cam[1], K.w, K.h); gl.uniform2i(v.uMark, K.ax, K.ay); gl.uniform4i(v.uFc, t.cell[0] * K.w, t.cell[1] * K.h, K.w, K.h); gl.uniform4f(v.uAt, t.x, t.y, t.z, t.a ?? 1); if (t.vis && t.vis.length) gl.uniform1fv(v.uVis, t.vis); gl.uniform3fv(v.uPlus, t.plus || [0, 0, 0]); gl.uniform1f(v.uGlow, t.glow || 0); }
+        if (t.look) { const K = g.LOOKS[t.look], im = hero[t.look]; bind(folk, { tP: q.gpu.tP, tHC: hc.c, tC: im.c, tN: im.n }); gl.uniform4f(v.uBox, t.foot[0] - K.ax - s.cam[0], t.foot[1] - K.ay - s.cam[1], K.w, K.h); gl.uniform2i(v.uMark, K.ax, K.ay); gl.uniform4i(v.uFc, t.cell[0] * K.w, t.cell[1] * K.h, K.w, K.h); gl.uniform4f(v.uAt, t.x, t.y, t.z, t.a ?? 1); if (t.vis && t.vis.length) gl.uniform1fv(v.uVis, t.vis); gl.uniform3fv(v.uPlus, t.plus || [0, 0, 0]); gl.uniform1f(v.uGlow, t.glow || 0); gl.uniform3fv(v.uTint, t.tint || [-1, 0, 0]); }
         else { bind(spr, { tP: q.gpu.tP, tHC: hc.c, tI: icons }); gl.uniform4f(v.uBox, t.sx - 1, t.sy - 1, 18, 18); gl.uniform4f(v.uAt, t.x, t.y, t.z, 0); gl.uniform3i(v.uIcon, t.icon % 16, t.icon >> 4, t.hot || 0); gl.uniform3fv(v.uL, t.L); }
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }

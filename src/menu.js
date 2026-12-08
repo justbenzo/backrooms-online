@@ -28,6 +28,20 @@
 
   H.Front = U => {
     const { c, text, width, wrap, rect, shade, reg, frame, hot } = U.pen; let page = 'main', sel = 0, rows = [], scroll = 0, shown = 0;
+    const dialog = document.querySelector('#online-name'), player = dialog.querySelector('input');
+    const storedName = () => { try { return localStorage.getItem('hum-name'); } catch (e) { return ''; } };
+    const changeOnline = () => {
+      const url = new URL(location.href);
+      if (H.online) { try { localStorage.removeItem('hum-online'); } catch (e) { } url.searchParams.delete('net'); }
+      else {
+        const name = player.value.trim(); if (!name) return;
+        try { localStorage.setItem('hum-name', name); localStorage.setItem('hum-online', '1'); url.searchParams.delete('name'); }
+        catch (e) { url.searchParams.set('net', ''); url.searchParams.set('name', name); }
+      }
+      if (url.href === location.href) location.reload(); else location.replace(url.href);
+    };
+    for (const type of ['keydown', 'pointerdown', 'pointerup']) dialog.addEventListener(type, e => e.stopPropagation());
+    dialog.addEventListener('submit', e => { if (e.submitter && e.submitter.value === 'cancel') return; e.preventDefault(); changeOnline(); });
     const word = (s, x, y, k, r, gapk, state) => { let i = 0; for (const ch of s) { const on = state(i), im = letter(ch, k, r, on ? 'on' : 'off', on ? LIT : OFF); if (on !== null) c.drawImage(im, Math.round(x) - PAD, Math.round(y) - PAD); x += (GLYPH[ch][0] + gapk) * k; i++; } };
     const wide = (s, k, gapk) => [...s].reduce((a, ch) => a + (GLYPH[ch][0] + gapk) * k, -gapk * k);
     const clock = s => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h} h ${m} min` : m ? `${m} min` : 'under a minute'; };
@@ -45,9 +59,12 @@
       if (page === 'settings') return [{ t: 'Music', ...bar('music') }, { t: 'Effects', ...bar('fx') }, { t: 'Skip the opening', val: S.skip ? 'Yes' : 'No', go: () => { S.skip = +!S.skip; H.useSet(); } }, back];
       if (page === 'controls' || page === 'credits') return [back];
       if (page === 'sure') return [{ t: 'Keep it', go: () => open('main') }, { t: 'Erase it and start again', go: () => { open('main'); H.begin(true); } }];
+      const online = { t: H.online ? 'Play alone' : 'Play with friends', go: () => {
+        if (H.online) changeOnline(); else if (!dialog.open) { player.value = new URLSearchParams(location.search).get('name') || storedName() || ''; dialog.showModal(); }
+      } };
       const more = [{ t: 'Controls', go: () => open('controls') }, { t: 'Settings', go: () => open('settings') }, { t: 'Credits', go: () => open('credits') }];
-      if (f.pause) return [{ t: 'Resume', go: () => H.pause(false) }, ...more, { t: 'New game', go: () => open('sure') }];
-      return f.saved ? [{ t: 'Continue', sub: `${title(f.where.level)}, ${title(f.where.name)}. ${clock(f.where.time)} played`, go: () => H.begin() }, { t: 'New game', go: () => open('sure') }, ...more] : [{ t: 'Start', go: () => H.begin() }, ...more];
+      if (f.pause) return [{ t: 'Resume', go: () => H.pause(false) }, online, ...more, { t: 'New game', go: () => open('sure') }];
+      return f.saved ? [{ t: 'Continue', sub: `${title(f.where.level)}, ${title(f.where.name)}. ${clock(f.where.time)} played`, go: () => H.begin() }, { t: 'New game', go: () => open('sure') }, online, ...more] : [{ t: 'Start', go: () => H.begin() }, online, ...more];
     };
     const open = p => { page = p; sel = 0; scroll = 0; };
     const dark = (x, w, a, f = v => v) => { const n = 24; for (let i = 0; i < n; i++) { c.globalAlpha = a * f(1 - i / n); rect(Math.round(x + w * i / n), 0, Math.ceil(w / n), U.H, '#05060a'); } c.globalAlpha = 1; };

@@ -5,7 +5,7 @@
 // Messages are JSON arrays: [type, data]. See hum/net/INTEGRATION.md for the list.
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const ROOT = path.join(__dirname, '..'), SRC = path.join(ROOT, 'src'), ROOMS = path.join(ROOT, 'rooms');
-const argv = process.argv.slice(2); let PORT = 8080, SEED = null; const QUIET = argv.includes('--quiet');
+const argv = process.argv.slice(2); let PORT = Number(process.env.PORT ?? 8080), SEED = null; const QUIET = argv.includes('--quiet');
 for (let k = 0; k < argv.length; k++) { if (argv[k] === '--seed') SEED = +argv[++k] >>> 0; else if (/^\d+$/.test(argv[k])) PORT = +argv[k]; }
 const log = (...a) => QUIET || console.log(new Date().toTimeString().slice(0, 8), ...a);
 
@@ -18,8 +18,10 @@ const H = HUM, B = H.bag, N = H.grid, D = H.beings, MAX = 8, SAVE_EVERY = 30, r2
 const blackout = H.blackout || ((id, th, t, seed) => { const SLOT = 200, n = Math.floor(t / SLOT); if (!th.fails || n < 1 || H.hash(H.str(id), n, seed ^ 91) >= th.fails) return null; const s = n * SLOT + 15 + H.hash(H.str(id), n, 92) * 90; return { s, e: s + 24 + H.hash(H.str(id), n, 93) * 36 }; });
 
 // ---- the world
-const file = s => path.join(__dirname, `world-${s}.json`);
-if (SEED === null) { const l = fs.readdirSync(__dirname).filter(f => /^world-\d+\.json$/.test(f)).map(f => [f, fs.statSync(path.join(__dirname, f)).mtimeMs]).sort((a, b) => b[1] - a[1]); SEED = l.length ? +l[0][0].match(/\d+/)[0] : Math.floor(Math.random() * 2 ** 31); }
+const DATA = process.env.DATA_DIR ?? __dirname;
+fs.mkdirSync(DATA, { recursive: true });
+const file = s => path.join(DATA, `world-${s}.json`);
+if (SEED === null) { const l = fs.readdirSync(DATA).filter(f => /^world-\d+\.json$/.test(f)).map(f => [f, fs.statSync(path.join(DATA, f)).mtimeMs]).sort((a, b) => b[1] - a[1]); SEED = l.length ? +l[0][0].match(/\d+/)[0] : Math.floor(Math.random() * 2 ** 31); }
 const W = Object.assign({ v: 1, seed: SEED, t: 0, flags: {}, store: {}, floor: {}, seen: {}, life: {}, met: 0, nid: 1, players: {} }, fs.existsSync(file(SEED)) ? JSON.parse(fs.readFileSync(file(SEED), 'utf8')) : {});
 H.world(W.seed);
 function save() { const { room, ...w } = W, f = file(W.seed); fs.writeFileSync(f + '.tmp', JSON.stringify(w)); fs.renameSync(f + '.tmp', f); }
