@@ -10,7 +10,7 @@
   const base = { wallH: 3.2, cut: 0.45, void: [7, 5, 10], cutRamp: R('100c14 1c1620'), power: 1.35 };
 
   T.lobby = { ...base, wall: M.paper(R('5b4a1e 8c752f b89d47 d8c067 efdf9c'), R('4a3a20 80673a b0955e dcc890 f6ecc4')), floor: M.carpet(R('4a3b24 6f5a37 917a4c af9865 cdb987')),
-    cutRamp: R('140d0c 2b1d14'), amb: [.105, .092, .060], light: [1.0, .95, .72], step: 'damp', echo: .05, view: .62, fails: .24, void: [8, 7, 5], wallH: 3.4, shell: 1 };
+    cutRamp: R('140d0c 2b1d14'), amb: [.105, .092, .060], light: [1.0, .95, .72], step: 'damp', echo: .05, view: .62, fails: .24, void: [8, 7, 5], wallH: 3.4, shell: 1, music: 'the-real-backrooms' };
 
   // Level 37: identical, undamaged white tile; blue-green water
   T.pool = { ...base, wallH: 3.6, wall: M.tile(R('54607c 8592a8 b4c0cb dde3e0 fbfaf0'), R('4a5a78 7688a0 a3b4c0'), { accent: R('0e3f5c 1a6a86 2f97a8 6cc6c4 b6ecdc'), accentRow: 2, t: .80, lost: 0, vary: .10, gloss: .3 }),
@@ -26,7 +26,7 @@
   // Level 1: warehouse concrete, standing water, light that comes and goes
   const CON = R('20232e 3b414d 636a70 8f938e c0bfb0');
   T.bay = { ...base, wallH: 3.8, wall: M.cast(CON, { band: 22, bandRamp: R('4a3a16 7d6420 b4922e dcbf55 f2e39a'), t: .62 }), floor: M.concrete(R('171a24 2d323e 4d545c 777d7c a9aa9f')),
-    cutRamp: R('0c0d13 1c1f29'), amb: [.066, .076, .100], light: [.92, 1.0, .90], step: 'concrete', echo: .42, view: .74, fails: .55, risk: 1, void: [5, 6, 9], shell: 1 };
+    cutRamp: R('0c0d13 1c1f29'), amb: [.066, .076, .100], light: [.92, 1.0, .90], step: 'concrete', echo: .42, music: 'emptyness', view: .74, fails: .55, risk: 1, void: [5, 6, 9], shell: 1 };
 
   // Level 2: brick service tunnels, hot, lit like an oven
   T.tunnel = { ...base, wallH: 3.2, wall: M.brick(R('2a1418 54271f 85422a b4683c dc9a5e'), R('1c161c 3a2e30 5c4a44 84705f a89680'), { odd: R('1b1820 332c34 514650 746670 988a8c') }), floor: M.concrete(R('1a1517 33292a 54443f 7a6657 a38d74'), { wet: .665, s: 71, t: .52 }),

@@ -10,6 +10,7 @@
     '0001020400 2054545478 7f48444438 3844444420 384444487f 3854545418 087e090102 0c5252523e 7f08040478 00447d4000 2040443d00 7f10284400 00417f4000 7c04180478 7c08040478 3844444438 ' +
     '7c14141408 081414187c 7c08040408 4854545420 043f444020 3c4040207c 1c2040201c 3c4030403c 4428102844 0c5050503c 4464544c44 0008364100 00007f0000 0041360800 1008081008').split(' ').map(h => [0, 2, 4, 6, 8].map(i => parseInt(h.substr(i, 2), 16)));
   Object.entries({ p: [508, 68, 68, 68, 56], q: [56, 68, 68, 68, 508], g: [56, 324, 324, 324, 252], y: [60, 320, 320, 320, 252] }).forEach(([k, v]) => { F[k.charCodeAt(0) - 32] = v; });   // real descenders
+  F['·'.charCodeAt(0) - 32] = [0, 0, 8, 0, 0]; F['—'.charCodeAt(0) - 32] = [8, 8, 8, 8, 8]; F['–'.charCodeAt(0) - 32] = [8, 8, 8, 8, 0]; F['…'.charCodeAt(0) - 32] = [64, 0, 64, 0, 64];
   // pictures that are not items: places things can be, and buttons
   const GLYPH = {
     pockets: ['................', '.....kkkkkk.....', '....kYYYYYYk....', '...kYkkkkkkYk...', '...kYksKKskYk...', '...kYkKKKKkYk...', '...kyYkkkkYyk...', '..kYYyyyyyyYYk..', '..kYYYkYYkYYYk..', '..kYyYYYYYYyYk..', '..kYykkkkkkyYk..', '..kYykyyyykyYk..', '..kYykyyyykyYk..', '..kyYkkkkkkYyk..', '...kkkkkkkkkk...', '................'],
@@ -46,7 +47,9 @@
     const shade = (s, x, y, col, k = 1, gap = 0) => { for (const [a, b] of [[-1, 0], [1, 0], [0, 1], [0, -1], [1, 1]]) text(s, x + a * k, y + b * k, INK, k, gap); text(s, x, y, col, k, gap); };
     const rect = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
     const frame = (x, y, w, h, line = LINE, bg = BG) => { rect(x - 1, y - 1, w + 2, h + 2, INK); rect(x, y, w, h, line); rect(x + 1, y + 1, w - 2, h - 2, bg); };
-    const icon = (n, x, y, a = 1) => { c.globalAlpha = a; c.drawImage(icons, (n % 16) * 16, (n >> 4) * 16, 16, 16, x, y, 16, 16); c.globalAlpha = 1; };
+    const icon = (n, x, y, a = 1) => { const o = c.globalAlpha; c.globalAlpha = o * a; c.drawImage(icons, (n % 16) * 16, (n >> 4) * 16, 16, 16, x, y, 16, 16); c.globalAlpha = o; };
+    // lays a real, see-through page element over something drawn here, for typing, links and screen readers
+    const place = (el, x, y, w, h) => { const p = H.px || 1, s = [x, y, w, h].map(v => v * p + 'px'), cur = document.querySelector('#view').style.cursor, id = s + cur; if (el._at === id) return; el._at = id; [el.style.left, el.style.top, el.style.width, el.style.height] = s; el.style.cursor = cur; };
     const reg = (x, y, w, h, o) => { regs.push({ x, y, w, h, ...o }); return inside(regs[regs.length - 1]); };   // returns whether the cursor is on it
     const inside = (r, p = m) => p.x >= r.x && p.y >= r.y && p.x < r.x + r.w && p.y < r.y + r.h;
     const at = p => { for (let i = regs.length - 1; i >= 0; i--) if (inside(regs[i], p)) return regs[i]; return null; };
@@ -77,7 +80,7 @@
     }
 
     const U = {
-      pen: { c, text, width, wrap, rect, shade, reg, frame, hot: () => { const v = stirred; return v > 0; } }, get W() { return VW; }, get H() { return VH; }, get open() { return !!(menu || bag.on || msg); },
+      pen: { c, text, width, wrap, rect, shade, reg, frame, icon, place, hot: () => { const v = stirred; return v > 0; } }, get W() { return VW; }, get H() { return VH; }, get open() { return !!(menu || bag.on || msg); },
       get bagOn() { return bag.on; }, get talking() { return !!msg; }, get menuOn() { return !!menu; }, regs: () => regs,
       resize(w, h) { VW = w; VH = h; canvas.width = w; canvas.height = h; },
       title(a, b, big) { ttl = { a: a || '', b: b || '', t: 0, big }; },
@@ -114,8 +117,10 @@
       wheel(d) { if (H.front && H.front.wheel(d)) return true; const r = at(m); if (r && r.side) { bag.off[r.side] = Math.max(0, bag.off[r.side] + Math.sign(d)); return true; } return false; },
       draw(s) {                                      // s: { mark, t, front, end, tip, stick, torch, rest }
         const { t } = s; c.clearRect(0, 0, VW, VH); const dt = Math.min(.1, Math.max(0, t - (U.last ?? t))); U.last = t; regs = []; foot = null;
-        if (s.front) { H.front.draw(s.front); if (stirred > 0) stirred--; return; }
+        const notice = () => { if (toast) { toast.t += dt; if (toast.t > 2) toast = null; else { const w = width(toast.s); c.globalAlpha = Math.min(1, (2 - toast.t) * 3); shade(toast.s, Math.round((VW - w) / 2), VH - 70, HI); c.globalAlpha = 1; } } };
+        if (s.front) { H.front.draw(s.front); notice(); if (stirred > 0) stirred--; return; }
         if (s.end) { H.ending(U, s.end); return; }
+        for (const o of s.names || []) { c.globalAlpha = o.a; shade(o.name, Math.round(o.x - width(o.name) / 2), Math.round(o.y), H.net.nameColour(o.col)); } c.globalAlpha = 1;
         if (ttl) { ttl.t += dt; const o = Math.min(1, ttl.t * 2, (4.2 - ttl.t) * 1.2); if (o <= 0) ttl = null; else { c.globalAlpha = o; shade(ttl.a, 18, VH - 46, '#dcc79c', 1, 1); shade(ttl.b, 18, VH - 34, HI, 2, 1); c.globalAlpha = 1; } }
         if (s.mark) { const [x, y0] = s.mark, y = y0 - 5 + Math.round(Math.sin(t * 3)); rect(x - 3, y - 1, 7, 3, INK); rect(x - 2, y - 2, 5, 5, INK); rect(x - 2, y, 5, 1, TXT); rect(x - 1, y - 1, 3, 3, TXT); }
         const bt = [[H.items.backpack.n, () => U.bag(), 'Bag (Tab)', bag.on], [H.glyph.map, () => H.mapToggle(), 'Map (M)', !!s.map], ...(s.torch ? [[H.items.torch.n, () => H.torch(), `Flashlight (F), ${s.torch.left}`, s.torch.on]] : []), ...(H.touch ? [[H.glyph.hide, () => H.hide(), 'Hide', s.rest]] : []), [H.glyph[H.muted ? 'mute' : 'sound'], () => H.sound && H.sound.mute(), 'Sound (N)'], [H.glyph.menu, () => H.pause(true), 'Menu (Esc)']];
@@ -123,7 +128,7 @@
         if (s.map) H.map.draw(U, s.map);
         if (bag.on) { const hs = H.holds(), w = Math.min(196, Math.floor((VW - 22) / 2)), rows = Math.max(4, Math.min(9, Math.floor((VH - 120) / 18), 1 + Math.max(sel('mine', hs).list.length, sel('near', hs).list.length))); if (!hs.near.some(h => h.key === bag.near)) { bag.near = 'floor'; } if (!hs.mine.some(h => h.key === bag.mine)) bag.mine = 'pockets'; panel('mine', hs, 8, 36, w, rows); panel('near', hs, VW - 8 - w, 36, w, rows); }
         if (s.stick) { const k = s.stick; c.globalAlpha = .5; for (let a = 0; a < 40; a++) rect(Math.round(k.x + Math.cos(a / 20 * Math.PI) * 26), Math.round(k.y + Math.sin(a / 20 * Math.PI) * 26), 2, 2, TXT); rect(Math.round(k.x + k.dx * 26) - 6, Math.round(k.y + k.dy * 26) - 6, 13, 13, TXT); c.globalAlpha = 1; }
-        if (toast) { toast.t += dt; if (toast.t > 2) toast = null; else { const w = width(toast.s); c.globalAlpha = Math.min(1, (2 - toast.t) * 3); shade(toast.s, Math.round((VW - w) / 2), VH - 70, HI); c.globalAlpha = 1; } }
+        notice();
         if (msg) { msg.t += dt; const w = Math.min(VW - 24, 380), L = wrap(msg.p[msg.i], w - 28), h = L.length * 11 + 19, x = Math.round((VW - w) / 2), y = VH - h - 14; frame(x, y, w, h); let n = Math.floor(msg.t * 48); L.forEach((l, i) => { text(l.slice(0, Math.max(0, n)), x + 14, y + 10 + i * 11, TXT); n -= l.length + 1; }); if (n > 0 && t % 1 < .6) { rect(x + w - 11, y + h - 8, 5, 1, GOLD); rect(x + w - 10, y + h - 7, 3, 1, GOLD); rect(x + w - 9, y + h - 6, 1, 1, GOLD); } }
         if (menu) { const T = menu.title, w = Math.max(64, ...menu.list.map(q => width(q[0]) + 18), T ? width(T) + 16 : 0), h = menu.list.length * 14 + (T ? 16 : 4), x = Math.min(menu.x, VW - w - 4), y = Math.min(menu.y, VH - h - 4); frame(x, y, w, h); if (T) { text(T, x + 7, y + 5, GOLD); rect(x + 4, y + 14, w - 8, 1, '#2e2a38'); } menu.list.forEach((q, i) => { const ry = y + (T ? 15 : 2) + i * 14, on = reg(x + 1, ry, w - 2, 14, { pick: i }); if (on) rect(x + 1, ry, w - 2, 14, '#3a3028'); text(q[0], x + 8, ry + 4, on ? HI : TXT); }); }
         else if (drag) { const l = H.holds(), p = [...l.mine, ...l.near].find(h => h.key === drag.key), q = p && p.list[drag.row]; if (q) icon(H.items[q.i].n, m.x - 8, m.y - 8, .9); }

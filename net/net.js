@@ -6,39 +6,89 @@
   const H = g.HUM, B = H.bag, W = () => H.state, NT = H.net = { live: false, used: false, id: 0, col: 0, room: null };   // used: this page has joined a server, so it must never write the single-player save
   // per-player suit colours, multiplied into the yellow of the hazmat sheet. 0 is the suit as drawn
   NT.TINT = [null, [1.0, .42, .36], [.42, .78, 1.0], [.50, 1.0, .46], [.92, .52, 1.0], [1.0, .66, .30], [.95, .95, .95], [.40, .50, 1.0]];
+  NT.nameColour = col => `rgb(${[247, 233, 196].map((c, i) => Math.round(c * (.65 + .35 * (NT.TINT[col]?.[i] ?? 1)))).join(',')})`;
   const now = () => (g.performance || Date).now() / 1000, clone = v => JSON.parse(JSON.stringify(v)), r2 = v => Math.round(v * 100) / 100;
-  let ws = null, seq = 0, sentAt = 0, sent = '', beat = 0; const ev = {}, base = {}, pend = {}, peers = new Map();
+  let ws = null, seq = 0, sentAt = 0, sent = '', beat = 0, revision = 0, gen = 0, paddleAt = 0, claimAt = -1, clockAt = 0, offset = Infinity; const raftSamples = new Map(), rideSamples = []; let attachment, claim; const ev = {}, base = {}, pend = {}, peers = new Map();
   const emit = (t, d) => (ev[t] || []).forEach(f => f(d));
   NT.on = (t, f) => { (ev[t] || (ev[t] = [])).push(f); return NT; };
   NT.send = (t, d) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify([t, d])); };
-  NT.connect = (url, name) => {
-    ws = new g.WebSocket(url); ws.onopen = () => NT.send('hello', { name }); ws.onerror = () => emit('error');
-    ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } const [t, d] = m; if (got[t]) got[t](d); emit(t, d); };
-    ws.onclose = () => { NT.live = false; peers.clear(); emit('close'); }; return NT;
+  NT.connect = (url, credentials) => {
+    NT.close();
+    const sock = ws = new g.WebSocket(url);
+    sock.onopen = () => { if (ws === sock) NT.send('hello', credentials); };
+    sock.onerror = () => { if (ws === sock) emit('error'); };
+    sock.onmessage = e => { if (ws !== sock) return; let m; try { m = JSON.parse(e.data); } catch (x) { return; } const [t, d] = m; if (got[t]) got[t](d); emit(t, d); };
+    sock.onclose = () => { if (ws !== sock) return; ws = null; NT.live = false; peers.clear(); resetCoop(); emit('close'); }; return NT;
   };
-  NT.close = () => { if (ws) ws.close(); };
+  NT.close = () => { const sock = ws; ws = null; NT.live = false; peers.clear(); resetCoop(); if (sock) sock.close(); };
   NT.chat = text => NT.send('chat', { text });
-  NT.save = () => { if (NT.live) NT.send('me', { me: W().me, read: W().read }); };   // call instead of writing localStorage
+  NT.save = () => { if (NT.live) NT.send('me', { me: W().me, read: W().read, rev: revision }); };   // call instead of writing localStorage
+
+  const resetCoop = () => { attachment = claim = null; offset = Infinity; raftSamples.clear(); rideSamples.length = 0; if (H.coop) Object.assign(H.coop.state, { carry: null, holding: null, rafts: [], claim: false }); };
+  NT.coop = (action, d) => {
+    if (!NT.live) return;
+    if (action === 'paddle') { const t = now(); if (t - paddleAt < .1) return; paddleAt = t; }
+    NT.send('coop', { ...d, action, room: NT.room });
+  };
+  NT.claim = (id, slot, n, dest) => {
+    const t = now(); if (claim || !NT.live || t - claimAt < .17 || Object.values(pend).some(Boolean)) return;
+    claimAt = t; NT.save(); claim = { room: NT.room, id }; H.coop.state.claim = true;
+    NT.coop('claim', { id, slot, n, dest, rev: revision });
+  };
 
   // ---- other players, drawn .12 s behind so there are always two points to go between
   const LAG = .12, ELAG = .22;
   const at = (s, t) => { if (!s.length) return null; if (t <= s[0][0]) return s[0]; for (let k = s.length - 1; k > 0; k--) if (t >= s[k - 1][0]) { const a = s[k - 1], b = s[k], u = Math.min(1, (t - a[0]) / Math.max(1e-3, b[0] - a[0])); return [t, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u]; } return s[s.length - 1]; };
   const peer = d => {
-    let p = peers.get(d.id); if (!p) peers.set(d.id, p = { id: d.id, s: [], step: 0 }); if (p.room !== d.room) p.s = [];
-    Object.assign(p, { name: d.name ?? p.name, col: d.col ?? p.col, room: d.room, dir: d.dir ?? p.dir, look: d.look || p.look || 'hazmat', torch: d.torch, aim: d.aim, net: d.anim || p.net || ['idle', 0] }); p.tint = NT.TINT[p.col] || null; p.anim ??= p.net;
+    let p = peers.get(d.id); if (!p) peers.set(d.id, p = { id: d.id, s: [], step: 0 }); if (p.room !== d.room) { p.s = []; p.rideS = null; p.rideEnd = null; p.ride = null; p.x = undefined; p.sure = 0; }
+    Object.assign(p, { name: d.name ?? p.name, col: d.col ?? p.col, room: d.room, dir: d.dir ?? p.dir, look: d.look || p.look || 'hazmat', torch: d.torch, aim: d.aim, raft: d.raft, seat: d.seat, net: d.anim || p.net || ['idle', 0] }); p.tint = NT.TINT[p.col] || null; p.anim ??= p.net;
+    if (d.x !== undefined && Number.isFinite(d.t) && (d.ride || p.ride)) {
+      clock(d.t); p.rideS ||= []; remember(p.rideS, d); p.rideEnd = d.ride ? null : d.t;
+    }
+    p.ride = d.ride;
     if (d.x !== undefined) { p.s.push([now(), d.x, d.y, d.z || 0]); if (p.s.length > 6) p.s.shift(); if (p.x === undefined) Object.assign(p, { x: d.x, y: d.y, z: d.z || 0 }); }
   };
   // {id, name, col, tint, room, x, y, z, dir, anim: [k, frame], look}. The same object every frame, so the game can keep things on it
+  NT.roster = () => [...peers.values()];
   NT.others = room => [...peers.values()].filter(p => p.x !== undefined && (!room || p.room === room));
 
   // ---- what this browser tells the server
-  NT.onEnterRoom = id => { if (!NT.live) return; NT.room = id; const m = W().me; NT.send('room', { id, x: r2(m.x), y: r2(m.y), z: r2(m.z), dir: m.dir }); sent = ''; };
+  NT.onEnterRoom = id => { if (!NT.live) return; NT.room = id; attachment = null; raftSamples.clear(); rideSamples.length = 0; const m = W().me; NT.send('room', { id, x: r2(m.x), y: r2(m.y), z: r2(m.z), dir: m.dir }); sent = ''; };
   // m: { x, y, z, dir, aim, moving, run, slow, torch, safe, gone, anim: [k, frame], look }. Call every frame
   NT.onTick = m => {
     if (!NT.live) return; const t = now(), dt = Math.min(.1, t - (beat || t)); beat = t;
-    if (t - sentAt > .1 && NT.room === W().room) { const d = { room: NT.room, x: r2(m.x), y: r2(m.y), z: r2(m.z), dir: m.dir, aim: r2(m.aim || 0), moving: +!!m.moving, run: +!!m.run, slow: +!!m.slow, torch: +!!m.torch, safe: +!!m.safe, gone: +!!m.gone, anim: m.anim, look: m.look }, s = JSON.stringify(d); if (s !== sent || t - sentAt > 1) { NT.send('pos', d); sent = s; sentAt = t; } }
-    for (const p of peers.values()) { const q = at(p.s, t - LAG); if (!q) continue; const went = Math.hypot(q[1] - p.x, q[2] - p.y), k = p.net[0]; p.x = q[1]; p.y = q[2]; p.z = q[3]; p.step += went; p.anim = k !== 'walk' && k !== 'run' ? p.net : went > 1e-4 ? [k, Math.floor(p.step * (k === 'run' ? 2.75 : 3.55)) % 8] : ['idle', 0]; }
+    if (!H.coop?.state.carry && t - sentAt > .1 && NT.room === W().room) { const d = { room: NT.room, gen, x: r2(m.x), y: r2(m.y), z: r2(m.z), dir: m.dir, aim: r2(m.aim || 0), moving: +!!m.moving, run: +!!m.run, slow: +!!m.slow, torch: +!!m.torch, safe: +!!m.safe, gone: +!!m.gone, anim: m.anim, look: m.look }, s = JSON.stringify(d); if (s !== sent || t - sentAt > 1) { NT.send('pos', d); sent = s; sentAt = t; } }
+    for (const p of peers.values()) { if (p.raft || p.rideS) continue; const q = at(p.s, t - LAG); if (!q) continue; const went = Math.hypot(q[1] - p.x, q[2] - p.y), k = p.net[0]; p.x = q[1]; p.y = q[2]; p.z = q[3]; p.step += went; p.anim = k !== 'walk' && k !== 'run' ? p.net : went > 1e-4 ? [k, Math.floor(p.step * (k === 'run' ? 2.75 : 3.55)) % 8] : ['idle', 0]; }
     const L = W().life[W().room]; if (L) for (const b of L.list) { if (!b._s) continue; const q = at(b._s, t - ELAG), x = b.x, y = b.y; b.x = q[1]; b.y = q[2]; b.z = q[3]; b.went = Math.hypot(b.x - x, b.y - y); b.step = (b.step || 0) + b.went; if (b._a !== undefined) b.a = (b.a ?? b._a) + (b._a - (b.a ?? b._a)) * Math.min(1, dt * 8); }
+  };
+  const clock = t => {
+    const n = now(); offset = Math.min(offset + Math.max(0, n - clockAt) * .12, n - t); clockAt = n;
+  };
+  const remember = (list, d) => { list.push([d.t, d.x, d.y, d.z, d.a ?? d.heading]); if (list.length > 8) list.shift(); };
+  const sample = (list, t) => {
+    const q = at(list, t); if (!q) return null;
+    let a = list[0], b = list[0]; for (const next of list) { b = next; if (next[0] >= t) break; a = next; }
+    const u = Math.max(0, Math.min(1, (t - a[0]) / Math.max(1e-3, b[0] - a[0]))), h = a[4] ?? b[4] ?? 0, dh = (b[4] ?? h) - h;
+    return { x: q[1], y: q[2], z: q[3], a: h + Math.atan2(Math.sin(dh), Math.cos(dh)) * u };
+  };
+  NT.coopFrame = q => {
+    const C = H.coop, state = C.state, t = now() - offset - .15, m = W().me;
+    state.rafts = [...raftSamples.values()].map(r => ({ ...r.data, ...sample(r.list, t), d: q.room.rafts?.find(d => d.id === r.data.id) })).filter(r => r.d);
+    const seat = p => { const r = state.rafts.find(r => r.id === p.raft); if (r) { const s = C.seat(r, p.seat); return { ...s, dir: H.grid.dir(Math.cos(s.heading), Math.sin(s.heading)) }; } };
+    for (const p of NT.others(q.id)) {
+      if (p.raft) Object.assign(p, seat(p));
+      else if (p.rideS) {
+        const a = sample(p.rideS, t); Object.assign(p, { x: a.x, y: a.y, z: a.z });
+        if (p.rideEnd != null && t >= p.rideEnd) { p.rideS = null; p.rideEnd = null; }
+      }
+    }
+    if (!attachment) return false;
+    if (!attachment.ride && !attachment.raft && (!rideSamples.length || t >= attachment.t)) {
+      const { x, y, z, dir } = attachment; Object.assign(m, { x, y, z, dir }); attachment = state.carry = null; rideSamples.length = 0; return false;
+    }
+    const p = attachment.raft ? seat(attachment) : sample(rideSamples, t);
+    if (p) { const { x, y, z } = p; Object.assign(m, { x, y, z, dir: p.dir ?? (H.grid ? H.grid.dir(Math.cos(p.a), Math.sin(p.a)) : attachment.dir) }); }
+    return true;
   };
   NT.onFlag = (k, v = 1) => { if (NT.live) NT.send('flag', { k, v }); };
   // call after anything on the floor or in a container changed (game.js lay() is the one place that always runs then)
@@ -66,24 +116,46 @@
   };
   const got = {
     welcome(d) {
-      const w = W(), yu = d.you; NT.id = d.id; NT.col = d.col; NT.tint = NT.TINT[d.col]; if (w.seed !== d.seed || H.seed !== d.seed) H.world(d.seed); w.seed = d.seed; w.t = d.t;
+      const w = W(), yu = d.you; revision = d.rev || 0; gen = 0; NT.id = d.id; NT.name = d.name; NT.col = d.col; NT.tint = NT.TINT[d.col]; if (w.seed !== d.seed || H.seed !== d.seed) H.world(d.seed); w.seed = d.seed; w.t = d.t;
       for (const k of ['flags', 'seen', 'floor', 'store', 'life', 'read']) { for (const j in w[k]) delete w[k][j]; } Object.assign(w.flags, d.flags); Object.assign(w.seen, d.seen); Object.assign(w.read, yu && yu.read || {});
       for (const k in base) delete base[k]; for (const k in pend) delete pend[k]; peers.clear(); d.players.forEach(peer);
       Object.assign(w.me, { x: 0, y: 0, z: 0, dir: 0, inv: [], pack: null, lamp: 160, on: 0 }, yu && yu.me || {}); NT.live = NT.used = true;
       d.room = yu && yu.room && H.get(yu.room) ? yu.room : H.order[0]; d.fresh = !(yu && yu.me);   // the game listens for 'welcome' and enters d.room
     },
-    here(d) { adopt(d.room, 'floor', d.floor); for (const k in d.stores) adopt(d.room, k, d.stores[k]); life(d.life); emit('floor', d.room); },
+    here(d) { if (d.room === NT.room) gen = d.carryGen || 0; adopt(d.room, 'floor', d.floor); for (const k in d.stores) adopt(d.room, k, d.stores[k]); life(d.life); emit('floor', d.room); },
     items(d) { const k = d.room + '|' + d.key; if (d.by === NT.id) pend[k] = Math.max(0, (pend[k] || 0) - 1); if (!pend[k]) { adopt(d.room, d.key, d.list); emit('floor', d.room); } },
     nope(d) { const k = d.room + '|' + d.key; pend[k] = Math.max(0, (pend[k] || 0) - 1); undo(d.gone, d.add); if (!pend[k]) adopt(d.room, d.key, d.list); emit('floor', d.room); },
     life,
+    rafts(d) {
+      if (!H.coop || d.room !== NT.room) return; clock(d.t);
+      for (const r of d.list) {
+        let o = raftSamples.get(r.id); if (!o) raftSamples.set(r.id, o = { list: [] });
+        o.data = r; remember(o.list, { ...r, t: d.t });
+      }
+    },
+    carry(d) {
+      if (!H.coop || d.room !== NT.room) return; clock(d.t); gen = d.gen;
+      const state = H.coop.state;
+      if (d.ride || (!d.raft && attachment?.ride)) remember(rideSamples, d);
+      attachment = d; state.carry = d.ride || d.raft ? d : state.carry;
+    },
+    holding(d) { if (H.coop && d.room === NT.room) H.coop.state.holding = d.id; },
+    split(d) { if (H.coop && d.room === NT.room) H.coop.state.splits[d.id] = d; },
+    claim(d) {
+      if (!claim || d.room !== claim.room || d.id !== claim.id) return;
+      claim = null; H.coop.state.claim = false; revision = d.rev;
+      if (d.room === NT.room && d.loot && H.coop.state.splits[d.id]) H.coop.state.splits[d.id].loot = d.loot;
+      if (d.got) Object.assign(W().me, { inv: d.inv, pack: d.pack });
+    },
     flag(d) { W().flags[d.k] = d.v; },
     pos(l) { l.forEach(peer); },
     join: peer,
     leave(d) { const p = peers.get(d.id); d.name = p && p.name; peers.delete(d.id); },
-    fix(d) { const m = W().me; if (d.room === W().room) { m.x = d.x; m.y = d.y; } },
+    fix(d) { const m = W().me; if (d.room === W().room) { m.x = d.x; m.y = d.y; if (d.z !== undefined) m.z = d.z; } },
     heard(d) { const S = H.sound; if (S && d.k === 'turned') S.turned(); if (S && d.k === 'door') S.door(); },
     caught(d) {                                      // an entity on the server reached us. The game decides what that means, as when playing alone
       const w = W(), room = w.room, L = w.life[room] || (w.life[room] = { t: w.t, n: 0, list: [] }); let b = L.list.find(q => q.id === d.id); if (!b) L.list.push(b = { id: d.id, k: d.k, x: w.me.x, y: w.me.y, z: w.me.z, dir: 0, n: 0 });
+      if (d.at) { Object.assign(w.me, d.at); attachment = null; rideSamples.length = 0; if (H.coop) H.coop.state.carry = null; }
       const has = d.k === 'stealer' ? clone([...w.me.inv, ...(w.me.pack ? [w.me.pack] : [])]) : null; if (H.caught) H.caught(b);
       if (has) NT.send('being', { id: d.id, has }); NT.onFloorChange(room); NT.save();
     }

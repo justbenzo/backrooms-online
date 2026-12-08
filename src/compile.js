@@ -107,7 +107,7 @@
   };
 
   // what a prop or wall item lets you do: look, go somewhere, hold things, take something to work
-  H.spotOf = (p, o) => { const store = o.store === false ? null : p.holds; if (!(o.say || o.to || o.loot || store || o.takes || o.ride || o.sets)) return null; return { ride: o.ride, verb: o.verb, pack: o.pack, sets: o.sets, lasts: o.lasts, down: o.down, label: o.label || p.label, say: o.say, to: o.to, at: o.at, key: o.key, need: o.need, shut: o.shut, oneway: o.oneway, takes: o.takes, flag: o.flag, done: o.done, store: store || (o.loot ? { cap: 10 } : null), loot: o.loot }; };
+  H.spotOf = (p, o) => { const store = o.store === false ? null : p.holds; if (!(o.say || o.to || o.loot || store || o.takes || o.ride || o.sets || o.hold || o.split)) return null; return { ...(o.smooth ? { smooth: o.smooth } : {}), ...(o.hold ? { hold: o.hold, grace: o.grace, alone: o.alone } : {}), ...(o.split ? { split: o.split, fail: o.fail ?? o.split.fail } : {}), ride: o.ride, verb: o.verb, pack: o.pack, sets: o.sets, lasts: o.lasts, down: o.down, label: o.label || p.label, say: o.say, to: o.to, at: o.at, key: o.key, need: o.need, shut: o.shut, oneway: o.oneway, takes: o.takes, flag: o.flag, done: o.done, store: store || (o.loot || o.split ? { cap: 10 } : null), loot: o.loot }; };
 
   H.compile = room => {
     const L = H.layout(room), { w, h, th, boxes, lights, gw, gh, top, bot, fz } = L;

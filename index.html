@@ -13,27 +13,34 @@
   #ui { pointer-events: none; }
   #fail { position: fixed; inset: 0; display: grid; place-items: center; color: #e4dac6; font: 16px/1.5 ui-monospace, Menlo, monospace; text-align: center; padding: 2rem; }
   #fail[hidden] { display: none; }
-  #online-name { width: min(240px, 80vw); background: #17151b; color: #f7e9c4; border: 1px solid #b98f3e; font: 16px ui-monospace, Menlo, monospace; }
-  #online-name::backdrop { background: #05060abf; }
-  #online-name form { display: grid; gap: 10px; }
-  #online-name input, #online-name button { padding: 6px; background: #25222d; color: inherit; border: 1px solid #6a6268; font: inherit; }
-  #online-name input { width: 100%; box-sizing: border-box; user-select: text; -webkit-user-select: text; }
-  #online-name button:focus-visible, #online-name input:focus-visible { outline: 1px solid #e9b548; }
+  /* menu.js draws the sign-in on the canvas. These are the real fields, see-through and laid over the drawing */
+  #online-name { position: fixed; inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; overflow: hidden; pointer-events: none; }
+  #online-name label, #online-name small, #online-error { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #online-name input, #online-name button { position: absolute; box-sizing: border-box; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0; appearance: none; background: none; color: transparent; caret-color: transparent; font: 16px ui-monospace, Menlo, monospace; pointer-events: auto; }
+  #online-name input { user-select: text; -webkit-user-select: text; }
+  #online-name input::selection { background: none; color: transparent; }
+  #online-name input:-webkit-autofill { -webkit-text-fill-color: transparent; transition: background-color 999999s; }
 </style>
 </head>
 <body>
 <canvas id="view"></canvas><canvas id="ui"></canvas>
 <p id="fail" hidden>This needs WebGL 2, which this browser has turned off or does not support.</p>
 <dialog id="online-name" aria-labelledby="online-name-label">
-  <form method="dialog">
-    <label id="online-name-label" for="player-name">Your name</label>
-    <input id="player-name" name="player" maxlength="16" required autofocus>
-    <div><button value="join">Join</button> <button value="cancel" formnovalidate>Cancel</button></div>
+  <form method="dialog" novalidate>
+    <label id="online-name-label" for="player-name">Name</label>
+    <input id="player-name" name="player" minlength="2" maxlength="16" autocomplete="username" required autofocus>
+    <label for="player-pin">PIN</label>
+    <input id="player-pin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{4,8}" maxlength="8" required>
+    <small>New here? Pick a name and a PIN (4–8 digits).</small>
+    <div id="online-error" role="status"></div>
+    <div><button value="join">Sign in</button> <button value="cancel" formnovalidate>Back</button></div>
   </form>
 </dialog>
 <script src="assets/hazmat.js"></script>
 <script src="assets/hazmat_pack.js"></script>
 <script src="assets/stealer.js"></script>
+<script src="assets/kid.js"></script>
+<script src="assets/plane.js"></script>
 <script src="src/core.js"></script>
 <script src="src/materials.js"></script>
 <script src="src/themes.js"></script>
@@ -45,9 +52,13 @@
 <script src="src/gen.js"></script>
 <script src="src/gen37.js"></script>
 <script src="src/path.js"></script>
+<script src="src/coop.js"></script>
 <script src="src/beings.js"></script>
 <script src="src/figures.js"></script>
+<script src="src/toys.js"></script>
+<script src="src/play.js"></script>
 <script src="src/render.js"></script>
+<script src="src/face.js"></script>
 <script src="src/ui.js"></script>
 <script src="src/map.js"></script>
 <script src="src/menu.js"></script>

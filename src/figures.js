@@ -1,4 +1,4 @@
-// Sprites drawn by code: the Smiler's face, and a swing for the opening. Same shape as the sheets in assets/, with a canvas where those have a file.
+// Sprites drawn by code: the Smiler's face, and for the opening a swing and a boot print. Same shape as the sheets in assets/, with a canvas where those have a file.
 (function (g) {
   const H = g.HUM, L = g.LOOKS = g.LOOKS || {};
   const sheet = (w, h, n, f) => { const c = document.createElement('canvas'); c.width = w * n; c.height = h * 8; const x = c.getContext('2d'); for (let k = 0; k < n; k++) f((a, b, col) => { x.fillStyle = col; for (let d = 0; d < 8; d++) x.fillRect(k * w + a, d * h + b, 1, 1); }, k); return c; };
@@ -15,6 +15,8 @@
       }
       for (const s of [-1, 1]) for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) { const ry = shut ? .7 : sq ? 1.7 : 2.9 + gape * .25, yy = y - s * x * .28 * 1, d = (x / 3.7) ** 2 + (yy / ry) ** 2; if (d < 1) p(C + s * 7 + x, 7 + y, d < .55 ? '#ffffff' : '#cfe0dc'); }
     }) };
+    // a small boot going +x, pressed into sand: sole, then heel. Drawn as a shadow
+    L.print = { w: 10, h: 7, ax: 4, ay: 3, idle: [0, 1], walk: [0, 1], run: [0, 1], normal: flat(10, 7, 1), color: sheet(10, 7, 1, p => { ['##........', '###.......', '.#.##.....', '...#####..', '....#####.', '.....###..'].forEach((r, y) => [...r].forEach((c, x) => { if (c === '#') p(x, y, '#000'); })); }) };
     // a swing seat on two chains, pushed out further and further along +y
     const Z = H.ZH, A = 9, SW = 70, SH = 70, at = k => Math.sin((k / A) * Math.PI * 2);
     L.swing = { w: SW, h: SH, ax: 40, ay: 60, idle: [0, A], walk: [0, A], run: [0, A], normal: flat(SW, SH, A), color: sheet(SW, SH, A, (p, k) => {

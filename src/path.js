@@ -15,6 +15,21 @@
     if (Math.abs(N.floor(q, x, y) - z) > .3) return 0;
     const d = Math.hypot(x - m.x, y - m.y); m.x = x; m.y = y; return d;
   };
+  N.walkable = (q, x, y, r) => N.floor(q, x, y) > -90 && !N.hit(q, x, y, r);
+  N.walkLine = (q, a, b, r) => {
+    if (![a.x, a.y, b.x, b.y].every(Number.isFinite) || !N.walkable(q, a.x, a.y, r)) return false;
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / .12)); let z = N.floor(q, a.x, a.y);
+    for (let i = 1; i <= n; i++) {
+      const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n, f = N.floor(q, x, y);
+      if (!N.walkable(q, x, y, r) || Math.abs(f - z) > .3) return false; z = f;
+    }
+    return true;
+  };
+  // could someone have walked from a to b in a tenth of a second or so? They send rounded places, and may have gone round a corner in between
+  N.stepped = (q, a, b) => {
+    const r = .17, dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy); if (N.walkLine(q, a, b, r)) return true; if (l < .02) return N.walkable(q, b.x, b.y, r);
+    for (const k of [.12, -.12, .25, -.25, .4, -.4]) { const m = { x: a.x + dx / 2 - dy / l * k, y: a.y + dy / 2 + dx / l * k }; if (N.walkLine(q, a, m, r) && N.walkLine(q, m, b, r)) return true; } return false;
+  };
   // facing: 0 is towards the camera, then every eighth turn towards screen right. `turn` is the same thing as an angle on the floor
   N.dir = (dx, dy) => (Math.round(Math.atan2(dx - dy, dx + dy) / (Math.PI / 4)) + 8) % 8;
   N.turn = d => Math.PI / 4 - d * Math.PI / 4;
