@@ -29,10 +29,12 @@
   H.Front = U => {
     const { c, text, width, wrap, rect, shade, reg, frame, place, hot } = U.pen; let page = 'main', sel = 0, rows = [], scroll = 0, shown = 0;
     const dialog = document.querySelector('#online-name'), player = dialog.querySelector('#player-name'), pin = dialog.querySelector('#player-pin'), error = dialog.querySelector('#online-error'), submit = dialog.querySelector('[value="join"]'), back = dialog.querySelector('[value="cancel"]');
-    const parts = [player, pin, submit, back], now = () => performance.now(); let since = 0, typed = 0, dots = 0;
+    const parts = [player, pin, submit, back], now = () => performance.now(); let since = 0, typed = 0, dots = 0, joining = false;
     const storedName = () => { try { return localStorage.getItem('hum-name') || ''; } catch (e) { return ''; } };
-    const signIn = (name = storedName()) => {
-      if (dialog.open) return;
+    const signIn = (name = storedName(), code = false) => {
+      if (dialog.open && joining === code) return;
+      joining = code; pin.hidden = pin.disabled = code; player.maxLength = code ? 5 : 16;
+      player.autocomplete = code ? 'off' : 'username'; player.setAttribute('aria-label', code ? 'Session code' : 'Name');
       open('signin'); player.value = name; pin.value = ''; error.textContent = ''; submit.disabled = false; since = typed = now(); dialog.show(); (name ? pin : player).focus();
     };
     const wrong = (why, el) => { error.textContent = why; el.focus(); };
@@ -42,7 +44,7 @@
       if (e.code === 'Escape') { e.preventDefault(); open('main'); } else if (d && i >= 0) { e.preventDefault(); let k = i; do k = (k + d + parts.length) % parts.length; while (parts[k].disabled); parts[k].focus(); }
     });
     // a click on the room takes the focus away: typing brings it back, Esc still leaves
-    addEventListener('keydown', e => { if (!dialog.open || dialog.contains(e.target)) return; if (e.code === 'Escape') { e.stopImmediatePropagation(); open('main'); } else if (e.code === 'Tab' || e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) { if (e.code === 'Tab') e.preventDefault(); (player.value ? pin : player).focus(); } }, true);
+    addEventListener('keydown', e => { if (!dialog.open || dialog.contains(e.target)) return; if (e.code === 'Escape') { e.stopImmediatePropagation(); open('main'); } else if (e.code === 'Tab' || e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) { if (e.code === 'Tab') e.preventDefault(); (player.value && !joining ? pin : player).focus(); } }, true);
     for (const el of [submit, back]) el.addEventListener('click', e => { if (e.detail && now() - since < 300) e.preventDefault(); });   // the tap that opened this, landing again
     for (const el of [player, pin]) {
       for (const type of ['input', 'focus']) el.addEventListener(type, () => { typed = now(); });
@@ -52,16 +54,21 @@
     const DOT = b => b === 2 ? 9 : 5, reach = (el, i, b) => el === pin ? i * DOT(b) : i ? wid(el.value.slice(0, i), b) + b : 0;
     dialog.addEventListener('submit', e => {
       if (e.submitter?.value === 'cancel') return; e.preventDefault(); const name = player.value.trim();
+      if (joining) {
+        const code = H.sessionCode(name.toUpperCase());
+        if (!code) return wrong('Enter a five-letter session code', player);
+        open('main'); H.chooseSession(code); return;
+      }
       if (document.activeElement === player && name && !pin.value) { pin.focus(); return; }
       if (!/^[a-zA-Z0-9 _-]{2,16}$/.test(name)) return wrong('A name is 2–16 letters or digits', player); if (!/^\d{4,8}$/.test(pin.value)) return wrong('A PIN is 4–8 digits', pin);
       dots = pin.value.length; submit.disabled = true; error.textContent = 'Signing in…'; H.signIn({ name, pin: pin.value }); pin.value = '';
     });
-    dialog.addEventListener('close', () => { if (dialog.open) return; H.cancelSignIn?.(); if (page === 'signin') open('main'); });
+    dialog.addEventListener('close', () => { if (dialog.open || joining) return; H.cancelSignIn?.(); if (page === 'signin') open('main'); });
     // the sign-in panel, at the menu's own pixel size. It places the real fields as it goes
     const form = (x0, y, tall, roomy) => {
-      const w = Math.min(244, U.W - 20), x = tall ? Math.round(x0 - w / 2) : x0, b = roomy ? 2 : 1, fh = TALL(b) + 12, lw = 12 + Math.max(wid('Name', b), wid('PIN', b)) + 10, blink = (now() - typed) % 1060 < 580, busy = submit.disabled;
-      const hint = ['New here? Pick a name and a PIN', 'of 4–8 digits.'], note = error.textContent ? wrap(error.textContent, w - 24) : [], h = 2 * (fh + 7) + 50 + Math.max(1, note.length) * 10 + fh; frame(x, y, w, h, '#4f4530', 'rgba(13,13,22,.92)'); y += 11;
-      for (const [el, label] of [[player, 'Name'], [pin, 'PIN']]) {
+      const w = Math.min(244, U.W - 20), x = tall ? Math.round(x0 - w / 2) : x0, b = roomy ? 2 : 1, fh = TALL(b) + 12, lw = 12 + Math.max(wid(joining ? 'Code' : 'Name', b), wid('PIN', b)) + 10, blink = (now() - typed) % 1060 < 580, busy = submit.disabled;
+      const hint = joining ? ['Ask your friend for the code.'] : ['New here? Pick a name and a PIN', 'of 4–8 digits.'], note = error.textContent ? wrap(error.textContent, w - 24) : [], h = (joining ? 1 : 2) * (fh + 7) + 50 + Math.max(1, note.length) * 10 + fh; frame(x, y, w, h, '#4f4530', 'rgba(13,13,22,.92)'); y += 11;
+      for (const [el, label] of (joining ? [[player, 'Code']] : [[player, 'Name'], [pin, 'PIN']])) {
         const on = document.activeElement === el, fx = x + lw, fw = w - lw - 12, ty = y + 5, n = el === pin && busy ? dots : el.value.length, [p, q] = [el.selectionStart, el.selectionEnd], over = Math.max(0, reach(el, q, b) - fw + 16), tx = fx + 6 - over; place(el, fx, y, fw, fh); el._x = [tx, b];
         write(label, x + 12, ty, on ? 'on' : 'off', b); rect(fx, y, fw, fh, on ? '#b98f3e' : el.matches(':hover') ? '#8f8688' : '#3a3644'); rect(fx + 1, y + 1, fw - 2, fh - 2, on ? '#1d1922' : '#131118'); c.save(); c.beginPath(); c.rect(fx + 2, y + 1, fw - 4, fh - 2); c.clip();
         if (on && q > p) rect(tx + reach(el, p, b) - 1, ty - 2, reach(el, q, b) - reach(el, p, b) + 1, TALL(b) + 4, '#5a4322');
@@ -69,7 +76,7 @@
         if (on && blink && !busy && p === q) rect(tx + reach(el, q, b) - (q ? 0 : 1), ty - 2, 1, TALL(b) + 4, '#fff0b4'); c.restore(); y += fh + 7;
       }
       y += 4; for (const l of hint) { text(l, x + 12, y, '#b3a488'); y += 10; } y += 3; note.forEach((l, i) => text(l, x + 12, y + i * 10, busy ? '#e9b548' : '#ff8a6c')); y += Math.max(1, note.length) * 10 + 5; rect(x + 6, y, w - 12, 1, '#2e2a38'); y += 8;
-      let bx = x + 12; for (const [el, s] of [[submit, 'Sign in'], [back, 'Back']]) { const on = !el.disabled && (el.matches(':hover') || document.activeElement === el), tw = wid(s, b); place(el, bx - 6, y - 6, tw + 12, TALL(b) + 12); write(s, bx, y, el.disabled ? 'no' : on ? 'on' : 'off', b); if (on) rect(bx, y + TALL(b) + 3, tw, 1, '#b98f3e'); bx += tw + 24; }
+      let bx = x + 12; for (const [el, s] of [[submit, joining ? 'Join' : 'Sign in'], [back, 'Back']]) { const on = !el.disabled && (el.matches(':hover') || document.activeElement === el), tw = wid(s, b); place(el, bx - 6, y - 6, tw + 12, TALL(b) + 12); write(s, bx, y, el.disabled ? 'no' : on ? 'on' : 'off', b); if (on) rect(bx, y + TALL(b) + 3, tw, 1, '#b98f3e'); bx += tw + 24; }
     };
     const lit = (x, y, b, tw) => tw ? rect(Math.round(x - tw / 2), y + TALL(b) + 4, tw, 1, '#b98f3e') : rect(x, y + (TALL(b) >> 1), 6, 1, '#e9b548');   // the chosen row: a short rule, and its letters in better light
     // a hood in the colour friends see: the same sum as the tint in render.js
@@ -100,7 +107,14 @@
       const resume = { t: 'Resume', go: () => H.pause(false) }, offline = { t: 'Play offline', go: () => H.playOffline() };
       const leave = H.leave ? [{ t: 'Exit to menu', go: () => H.leave() }] : [], exit = g.desktop?.desktop ? [{ t: 'Exit', go: () => { if (net?.live) net.save(); setTimeout(() => g.desktop.quit ? g.desktop.quit() : g.close(), 150); } }] : [];   // only the desktop app may close itself
       if (page === 'online') return [back]; if (page === 'signin') return [];
-      if (signed) return f.pause ? [resume, roster, controls, settings, out, ...leave] : [{ t: 'Play', sub: `${net.name} · ${title(f.where.level)}, ${title(f.where.name)}`, go: () => H.begin() }, roster, ...more, out, { ...offline, small: true }, ...exit];
+      const session = net?.code ? [{ t: `Session ${net.code}`, go: roster.go }] : [];
+      if (signed) return f.pause ? [resume, ...session, roster, controls, settings, out, ...leave] : [{ t: 'Play', sub: `${net.name} · ${title(f.where.level)}, ${title(f.where.name)}`, go: () => H.begin() }, ...session, roster, ...more, out, { ...offline, small: true }, ...exit];
+      if (H.online && H.sessions) {
+        const choose = code => () => { if (!H.connecting) H.chooseSession(code); };
+        return [ ...(H.lastSession ? [{ t: `Continue ${H.lastSession}`, go: choose(H.lastSession) }] : []),
+          { t: H.connecting ? 'Signing in…' : 'Start a session', go: choose('new') },
+          { t: 'Join a session', go: () => { if (!H.connecting) signIn('', true); } }, offline, ...more, ...exit ];
+      }
       if (H.online) return [{ t: H.connecting ? 'Signing in…' : 'Sign in', go: () => { if (!H.connecting) signIn(); } }, offline, ...more, ...exit];
       const anew = { t: 'New game', go: () => open('sure') };
       if (f.pause) return [resume, ...more, anew, ...leave];
@@ -117,7 +131,7 @@
     const F = {
       get page() { return page; }, open, rows: () => rows, signIn,
       authDone() { if (dialog.open) dialog.close(); },
-      authError(why, name) { if (name !== undefined) signIn(name); error.textContent = why; submit.disabled = false; if (dialog.open) pin.focus(); },
+      authError(why, name) { if (name !== undefined) signIn(name); error.textContent = why; submit.disabled = false; if (dialog.open) (joining ? player : pin).focus(); },
       key(k) { if (dialog.open || !rows.length) return false; if ((page === 'credits' || page === 'online') && /^(Arrow(Up|Down)|Key[WS])$/.test(k)) scroll += /Up|W/.test(k) ? -1 : 1; else if (['ArrowUp', 'KeyW'].includes(k)) sel = (sel + rows.length - 1) % rows.length; else if (['ArrowDown', 'KeyS'].includes(k)) sel = (sel + 1) % rows.length; else if (['ArrowLeft', 'KeyA'].includes(k)) rows[sel].left && rows[sel].left(); else if (['ArrowRight', 'KeyD'].includes(k)) rows[sel].right && rows[sel].right(); else if (['Enter', 'Space', 'KeyE'].includes(k)) rows[sel] && rows[sel].go(); else if (k === 'Escape') { if (page !== 'main') open('main'); else return false; } else return false; return true; },
       // f: { open, since, shown, bars, hold, nudge } over the opening (hold: how much of the bar is full, nudge: seconds since something was pressed), or { title, bars, pause, saved, where, t }. title: seconds since the name lit, null before
       draw(f) {

@@ -372,7 +372,7 @@
     let name, token;
     try { name = localStorage.getItem('hum-name'); token = localStorage.getItem('hum-token'); } catch (e) { }
     const reload = offline => {
-      const next = new URL(location.href); next.searchParams.delete('name');
+      const next = new URL(location.href); next.searchParams.delete('name'); next.searchParams.delete('s');
       if (offline) { next.searchParams.set('offline', 'play'); next.searchParams.delete('net'); }
       else next.searchParams.delete('offline');
       location.replace(next.href);
@@ -391,36 +391,67 @@
       name = (!token && q.get('name')) || name || '';
       const notice = f => { if (mode === 'open') menuNotice = f; else f(); };
       const say = s => { if (mode !== 'open') H.ui.toast(s); }, local = /^https?:$/.test(location.protocol) && (location.port || location.host === new URL(H.SERVER).host);
-      const friend = g.desktop?.server, url = friend ? new URL('ws', friend).href.replace(/^http/, 'ws') : local ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws` : H.SERVER;      // in the app, a friend's world is wherever the app joined it
-      let timer, pending;
-      const finish = () => { clearTimeout(timer); pending = null; H.connecting = false; };
-      const fail = () => {
-        finish(); NT.close(); H.netMessage = "Can't reach the server — Play offline"; notice(() => H.front.authDone());
+      const friend = g.desktop?.server, url = friend ? new URL('ws', friend).href.replace(/^http/, 'ws') : local ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws` : H.SERVER;
+      const api = H.sessionServer(url), invite = q.get('s');
+      H.sessions = !friend && (!local || new URL(url).host === new URL(H.SERVER).host || q.has('sessions'));      // a local server runs sessions only when it is front.js: add ?sessions to try one
+      const lastKey = 'hum-session:' + new URL(url).host;
+      try { H.lastSession = H.sessionCode(localStorage.getItem(lastKey)); } catch (e) { }
+      let timer, pending, selected;
+      const finish = () => { clearTimeout(timer); pending?.abort.abort(); pending = null; H.connecting = false; };
+      const fail = (why = "Can't reach the server — Play offline") => {
+        finish(); NT.close(); H.netMessage = why; notice(() => H.front.authDone());
       };
       H.cancelSignIn = () => { if (pending) { finish(); NT.close(); } };
-      H.signIn = (credentials, automatic = false) => {
+      H.chooseSession = code => {
         if (live() || pending) return;
-        H.connecting = true; H.netMessage = ''; pending = { automatic };
-        timer = setTimeout(fail, 6000);
-        try { NT.connect(url, credentials); } catch (e) { fail(); }
+        selected = code;
+        if (token) H.signIn({ name, token }, true);
+        else notice(() => H.front.signIn(name));
+      };
+      H.signIn = async (credentials, automatic = false) => {
+        if (live() || pending) return;
+        const abort = new AbortController(), request = { automatic, abort };
+        H.connecting = true; H.netMessage = ''; pending = request;
+        timer = setTimeout(() => fail(), 12000);
+        try {
+          if (H.sessions) {
+            if (selected === 'new') {
+              const { code } = await api('/session', { method: 'POST', signal: abort.signal });
+              if (pending !== request) return;
+              selected = code;
+            } else await api('/session/' + selected + '?join=1', { signal: abort.signal });
+          }
+          if (pending === request) NT.connect(url, credentials, selected);
+        } catch (e) { if (pending === request) fail(H.sessions ? e.message : undefined); }
       };
       NT.on('welcome', w => {
         finish(); H.netMessage = '';
-        try { localStorage.setItem('hum-name', w.name); localStorage.setItem('hum-token', w.token); } catch (e) { }
+        name = w.name; token = w.token;
+        if (NT.code) H.lastSession = NT.code;
+        try { localStorage.setItem('hum-name', name); localStorage.setItem('hum-token', token); if (NT.code) localStorage.setItem(lastKey, NT.code); } catch (e) { }
         const resume = () => { H.front.authDone(); delete W.gift; H.enter(w.room, w.rest, !w.fresh); if (w.fresh) tuck(w.rest); save(); };
         if (mode === 'open') resumeRoom = resume; else resume();
       }).on('denied', d => {
         const automatic = pending?.automatic;
         finish(); NT.close();
-        if (d.code === 'token') try { localStorage.removeItem('hum-token'); } catch (e) { }
+        if (d.code === 'token') { token = null; try { localStorage.removeItem('hum-token'); } catch (e) { } }
         notice(() => H.front.authError(d.why, automatic ? name : undefined));
       }).on('full', () => {
         finish(); NT.close(); H.netMessage = 'That world is full'; notice(() => H.front.authDone());
       }).on('floor', id => { if (Q && id === W.room) lay(); })
         .on('chat', m => say(`${m.name}: ${m.text}`)).on('join', p => say(`${p.name} joined`)).on('leave', p => p.name && say(`${p.name} left`))
-        .on('error', () => { if (pending) fail(); })
-        .on('close', () => { if (pending) fail(); else if (NT.used) { H.netMessage = 'Lost the server'; notice(() => H.front.open('main')); if (mode === 'play') { mode = 'menu'; paused = false; keys.clear(); sign = 9; } } });
-      if (token) H.signIn({ name, token }, true);
+        .on('error', async () => {
+          const request = pending; if (!request) return;
+          let why;
+          if (H.sessions) try { await api('/session/' + selected + '?join=1', { signal: request.abort.signal }); } catch (e) { why = e.message; }
+          if (pending === request) fail(why);
+        })
+        .on('close', () => { if (pending) { if (!H.sessions) fail(); } else if (NT.used) { H.netMessage = 'Lost the server'; notice(() => H.front.open('main')); if (mode === 'play') { mode = 'menu'; paused = false; keys.clear(); sign = 9; } } });
+      if (H.sessions) {
+        const code = H.sessionCode(invite?.trim().toUpperCase());
+        if (code) H.chooseSession(code);
+        else if (invite) H.netMessage = 'Enter a five-letter session code';
+      } else if (token) H.signIn({ name, token }, true);
       else notice(() => H.front.signIn(name));
     }
     H.entityVoice.load();

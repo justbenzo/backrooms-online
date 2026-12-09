@@ -1,15 +1,17 @@
 #!/usr/bin/env node
-// Backrooms Online: one shared world for 2-8 friends.   node hum/server/server.js [port] [--seed N] [--quiet]
+// Backrooms Online: one world per process for up to 8 friends.   node hum/server/server.js [port] [--seed N] [--quiet]
 // Serves the hum/ folder over HTTP and a WebSocket at /ws. Node built-ins only, so nothing to install.
 // The world (seed, flags, floors, containers, entities) lives here; each browser owns its own walking and pockets.
 // Messages are JSON arrays: [type, data]. See hum/net/INTEGRATION.md for the list.
 const createEntityVoice = require('./entity-voice'), Brain = require('./brain');
-const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const http = require('http'), fs = require('fs'), path = require('path');
+const { route } = require('./files'), { frame, socket, upgrade } = require('./websocket'), Auth = require('./auth');
+const session = !!(process.send && process.env.HUM_SESSION), ipc = session && require('./session-ipc')();
 const ROOT = path.join(__dirname, '..'), SRC = path.join(ROOT, 'src'), ROOMS = path.join(ROOT, 'rooms');
 const argv = process.argv.slice(2); let PORT = Number(process.env.PORT ?? 8080), SEED = null; const QUIET = argv.includes('--quiet');
 for (let k = 0; k < argv.length; k++) { if (argv[k] === '--seed') SEED = +argv[++k] >>> 0; else if (/^\d+$/.test(argv[k])) PORT = +argv[k]; }
 const log = (...a) => QUIET || console.log(new Date().toTimeString().slice(0, 8), ...a);
-const brain = Brain.create({ log });
+const brain = session ? ipc.brain : Brain.create({ log });
 
 // ---- the game's own files, loaded the way tools/check.js does. Rooms in index.html order, so H.order[0] is the same room as in the browser
 for (const f of ['core', 'materials', 'themes', 'props', 'compile', 'tubes', 'items', 'bag', 'rules', 'gen', 'gen37', 'gen2', 'path', 'coop', 'beings', 'voice-chat']) require(path.join(SRC, f + '.js'));
@@ -33,6 +35,7 @@ const file = s => path.join(DATA, `world-${s}.json`);
 if (SEED === null) { const l = fs.readdirSync(DATA).filter(f => /^world-\d+\.json$/.test(f)).map(f => [f, fs.statSync(path.join(DATA, f)).mtimeMs]).sort((a, b) => b[1] - a[1]); SEED = l.length ? +l[0][0].match(/\d+/)[0] : Math.floor(Math.random() * 2 ** 31); }
 const W = Object.assign({ v: 1, seed: SEED, t: 0, flags: {}, store: {}, floor: {}, seen: {}, life: {}, met: 0, nid: 1, players: {}, accounts: {}, splits: {} }, fs.existsSync(file(SEED)) ? JSON.parse(fs.readFileSync(file(SEED), 'utf8')) : {});
 W.accounts = Object.assign(Object.create(null), W.accounts);
+if (session) for (const rec of Object.values(W.accounts)) { delete rec.pin; delete rec.salt; delete rec.token; }
 H.world(W.seed);
 const holds = C.holds(), heldFlags = new Set(), splitFlags = new Set();
 const register = q => { for (const s of q.spots) { if (s.hold && !heldFlags.has(s.hold)) { heldFlags.add(s.hold); delete W.flags[s.hold]; } if (s.split && s.fail) splitFlags.add(s.fail); } };
@@ -53,11 +56,10 @@ const stores = id => Object.fromEntries(lay(id).spots.filter(s => s.store && !s.
 // Old name-only saves are claimable by the first person who sets a PIN for that name.
 const legacy = new Map();
 for (const name of Object.keys(W.players).sort()) if (!legacy.has(name.toLowerCase())) legacy.set(name.toLowerCase(), name);
-const attempts = new Map(), claiming = new Set(), MINUTE = 60000;
-let hashing = 0;
-const digest = token => crypto.createHash('sha256').update(token).digest('hex');
-const pinHash = (pin, salt) => new Promise((resolve, reject) => crypto.scrypt(pin, salt, 32, (e, hash) => e ? reject(e) : resolve(hash)));
-const equal = (hash, hex) => crypto.timingSafeEqual(hash, Buffer.from(hex, 'hex'));
+const auth = !session && Auth.create(W.accounts, key => {
+  const old = legacy.get(key), prev = old && W.players[old];
+  return { ...prev, seen: { ...(prev && W.seen) } };
+});
 const deny = (p, code, why) => { send(p, 'denied', { code, why }); p.sock.end(); };
 
 // ---- players. P holds authenticated connections; W.accounts holds their saves
@@ -220,43 +222,25 @@ const cleanMe = m => { if (!m || typeof m !== 'object') return null; const inv =
 const on = {
   async hello(p, d) {
     if (p.name || p.auth || p.sock.destroyed || p.sock.writableEnded) return;
-    const name = typeof d?.name === 'string' ? d.name.trim() : '', token = d?.token;
-    let key = name.toLowerCase(), rec = W.accounts[key], issued;
-    if (token) {
-      if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) return deny(p, 'token', 'Sign in with your PIN');
-      const hash = digest(token);
-      if (!key) { key = Object.keys(W.accounts).find(k => W.accounts[k].token === hash); rec = W.accounts[key]; }
-      if (!rec || rec.token !== hash) return deny(p, 'token', 'Sign in with your PIN');
-      issued = token;
-    } else {
-      if (!/^[a-zA-Z0-9 _-]{2,16}$/.test(name)) return deny(p, 'name', 'Use 2–16 letters, digits, spaces, underscores or hyphens');
-      if (d.pin == null) return deny(p, 'pin', 'Enter your PIN');
-      if (typeof d.pin !== 'string' || !/^\d{4,8}$/.test(d.pin)) return deny(p, 'pin', 'Use 4–8 digits for your PIN');
-      const now = Date.now(), rateKey = p.ip + '|' + key;
-      for (const [k, window] of attempts) if (window.until <= now) attempts.delete(k);
-      const window = attempts.get(rateKey) || { n: 0, until: now + MINUTE };
-      if (window.n >= 5) return deny(p, 'rate', 'Too many PIN attempts. Try again in a minute');
-      if (claiming.has(key) || hashing >= 4 || attempts.size >= 10000 && !attempts.has(rateKey)) return deny(p, 'busy', 'Sign-in is busy. Try again shortly');
-      window.n++; attempts.set(rateKey, window);
-      p.auth = true; claiming.add(key); hashing++;
-      try {
-        const salt = rec?.salt || crypto.randomBytes(16).toString('hex'), hash = await pinHash(d.pin, salt);
-        if (p.sock.destroyed || p.sock.writableEnded) return;
-        if (rec && !equal(hash, rec.pin)) return deny(p, 'pin', 'Wrong PIN');
-        const old = legacy.get(key), prev = old && W.players[old];
-        if (!rec) rec = { ...prev, name, salt, pin: hash.toString('hex'), seen: { ...(prev && W.seen) } };
-        issued = crypto.randomBytes(32).toString('hex');
-      } catch (e) { console.error('sign-in', e); return deny(p, 'busy', 'Could not sign in. Try again shortly'); }
-      finally { p.auth = false; claiming.delete(key); hashing--; }
-    }
+    const alive = () => !p.sock.destroyed && !p.sock.writableEnded;
+    p.auth = true;
+    const result = session ? await ipc.auth(d, p.ip) : await auth(d, p.ip, alive);
+    p.auth = false;
+    if (!alive() || !result) return;
+    if (result.code) return deny(p, result.code, result.why);
+    const { key, issued } = result, token = d?.token;
+    const rec = session ? W.accounts[key] || { seen: {} } : result.rec;
     const prior = [...P.values()].find(o => o.key === key);
     if (!prior && P.size >= MAX) { send(p, 'full', { max: MAX }); p.sock.end(); return; }
     if (prior) { depart(prior); send(prior, 'bye', { why: 'You joined from somewhere else' }); prior.sock.end(); P.delete(prior.id); entityVoice.leave(prior); prior.name = null; all('leave', { id: prior.id }); }
     const used = new Set([...P.values()].map(o => o.col));
-    p.col = rec.col !== undefined && !used.has(rec.col) ? rec.col : [...Array(TINTS).keys()].find(c => !used.has(c));
-    p.name = rec.name; p.key = key; p.account = rec; rec.col = p.col;
-    if (!token) {
-      rec.token = digest(issued); W.accounts[key] = rec;
+    const col = session ? result.col : rec.col;
+    p.col = col !== undefined && !used.has(col) ? col : [...Array(TINTS).keys()].find(c => !used.has(c));
+    p.name = session ? result.name : rec.name; p.key = key; p.account = rec; rec.col = p.col;
+    if (session) {
+      W.accounts[key] = rec;
+    } else if (!token) {
+      rec.token = Auth.digest(issued); W.accounts[key] = rec;
       const old = legacy.get(key); if (old) { delete W.players[old]; legacy.delete(key); }
       save();
     }
@@ -270,7 +254,7 @@ const on = {
       if (at) Object.assign(rec.me, at);
     }
     send(p, 'welcome', { rest: p.rest, id: p.id, name: p.name, token: issued, col: p.col, seed: W.seed, t: r2(W.t), flags: W.flags, rev: rec.rev || 0, seen: rec.seen, you: rec.room ? { room: rec.room, me: rec.me, read: rec.read || {} } : null, players: [...P.values()].map(pub) });
-    P.set(p.id, p); entityVoice.join(p); all('join', pub(p), p); log(`${p.name} joined (${P.size} here)`);
+    P.set(p.id, p); report(); entityVoice.join(p); all('join', pub(p), p); log(`${p.name} joined (${P.size} here)`);
   },
   room(p, d) {
     const id = d && d.id, q = id && lay(id); if (!q) return send(p, 'err', { why: 'no such room', id });
@@ -395,6 +379,7 @@ let last = Date.now(), n = 0, since = 0;
 setInterval(() => {
   const now = Date.now(), dt = Math.min(.1, (now - last) / 1000); last = now; W.t += dt; n++;
   if (n % 4 === 0) entityVoice.advance();
+  if (session && P.size && n % 20 === 0) report();
   C.flags(holds, W.t, setFlag);
   for (const { room, s, round } of activeSplits.values()) if (W.t >= round.until) resolve(room, s, round);
   if (P.size) for (const id of new Set([...P.values()].map(p => p.room).filter(Boolean))) { tickCoop(id, dt, n % 2 === 0); tickRoom(id, dt); }
@@ -406,60 +391,20 @@ setInterval(() => {
   if ((since += dt) > SAVE_EVERY) { since = 0; save(); for (const [id, q] of QS) if (W.t - q.used > 600) QS.delete(id); }
 }, 50);
 let done = false; const quit = () => { if (done) return; done = true; entityVoice.end(); try { save(); log('world saved'); } catch (e) { console.error(e); } process.exit(0); };
+if (session) process.on('disconnect', quit);
 process.on('SIGINT', quit); process.on('SIGTERM', quit); process.on('exit', () => { if (!done) try { save(); } catch (e) { } });
 
-// ---- WebSocket, RFC 6455, just enough: text and binary frames, fragments, ping, close
-const frame = (op, buf) => { const n = buf.length, h = Buffer.alloc(n < 126 ? 2 : n < 65536 ? 4 : 10); h[0] = 0x80 | op; if (n < 126) h[1] = n; else if (n < 65536) { h[1] = 126; h.writeUInt16BE(n, 2); } else { h[1] = 127; h.writeBigUInt64BE(BigInt(n), 2); } return Buffer.concat([h, buf]); };
-function socket(sock, got, gone, limit = 1 << 20, head) {
-  let acc = Buffer.alloc(0), parts = [], size = 0, kind = 0;
-  const data = d => {
-    acc = Buffer.concat([acc, d]);
-    while (acc.length >= 2) {
-      const fin = acc[0] & 0x80, op = acc[0] & 15, mk = acc[1] & 0x80; let n = acc[1] & 127, o = 2;
-      if (n === 126) { if (acc.length < 4) return; n = acc.readUInt16BE(2); o = 4; } else if (n === 127) { if (acc.length < 10) return; n = Number(acc.readBigUInt64BE(2)); o = 10; }
-      if (!mk || n > limit) return sock.destroy(); if (acc.length < o + 4 + n) return;
-      const m = acc.subarray(o, o + 4), p = Buffer.from(acc.subarray(o + 4, o + 4 + n)); for (let i = 0; i < n; i++) p[i] ^= m[i & 3]; acc = acc.subarray(o + 4 + n);
-      if (op === 8) { sock.end(frame(8, p.subarray(0, 2))); return; } if (op === 9) { sock.write(frame(10, p)); continue; } if (op === 10) continue;
-      if (op === 1 || op === 2) {
-        if (kind) return sock.destroy();
-        kind = op;
-      } else if (op !== 0 || !kind) return sock.destroy();
-      parts.push(p); size += n;
-      if (size > (kind === 2 ? 3205 : limit)) return sock.destroy();
-      if (fin) {
-        const buf = Buffer.concat(parts, size), binary = kind === 2;
-        parts = []; size = kind = 0;
-        got(binary ? buf : buf.toString());
-        if (sock.destroyed) return;
-      }
-    }
-  };
-  sock.on('data', data); sock.on('close', gone); sock.on('error', () => sock.destroy());
-  if (head?.length) data(head);
-}
-
-// ---- HTTP: the game files and /status
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.md': 'text/plain; charset=utf-8', '.ico': 'image/x-icon' };
-const srv = http.createServer((req, res) => {
-  const u = new URL(req.url, 'http://x'), p = decodeURIComponent(u.pathname);
-  if (p === '/' || p === '/join') { res.writeHead(302, { location: '/index.html' + u.search }); return res.end(); }
-  if (p === '/status') { res.writeHead(200, { 'content-type': MIME['.json'] }); return res.end(JSON.stringify({ seed: W.seed, t: r2(W.t), brain: brain.connected, players: [...P.values()].filter(o => o.name).map(pub) })); }
-  const f = path.normalize(path.join(ROOT, p)); if (path.dirname(f) === DATA && /^world-\d+\.json(?:\.tmp)?$/.test(path.basename(f)) || !f.startsWith(ROOT + path.sep) || /[\\/]\.|[\\/]server[\\/]/.test(f.slice(ROOT.length))) { res.writeHead(404); return res.end(); }
-  fs.stat(f, (e, st) => {
-    if (e || !st.isFile()) { res.writeHead(404); return res.end('not found'); }
-    const h = { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache', 'accept-ranges': 'bytes' }, rg = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
-    if (rg) { const a = rg[1] ? +rg[1] : st.size - +rg[2], b = rg[1] && rg[2] ? Math.min(+rg[2], st.size - 1) : st.size - 1; if (a > b || a < 0) { res.writeHead(416, { 'content-range': `bytes */${st.size}` }); return res.end(); } res.writeHead(206, { ...h, 'content-range': `bytes ${a}-${b}/${st.size}`, 'content-length': b - a + 1 }); return fs.createReadStream(f, { start: a, end: b }).pipe(res); }
-    res.writeHead(200, { ...h, 'content-length': st.size }); fs.createReadStream(f).pipe(res);
-  });
-});
+// ---- HTTP and WebSocket
+const report = () => { if (session && process.connected) process.send({ players: players() }, () => {}); };
+const players = () => [...P.values()].filter(o => o.name).map(pub);
+const srv = http.createServer((req, res) => route(req, res, DATA, () => ({ seed: W.seed, t: r2(W.t), brain: brain.connected, players: players() })));
 let sid = 0;
 srv.on('upgrade', (req, sock, head) => {
   const pth = new URL(req.url, 'http://x').pathname, key = req.headers['sec-websocket-key'];
   if (!key || (pth !== '/ws' && (pth !== '/brain' || !brain.enabled))) return sock.destroy();
-  sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')}\r\n\r\n`);
-  sock.setNoDelay(true);
+  upgrade(sock, key);
   if (pth === '/brain') return socket(sock, brain.attach(sock, m => sock.write(frame(1, Buffer.from(JSON.stringify(m))))), () => {}, Brain.LIMIT, head);
-  const p = { id: ++sid, sock, ip: process.env.FLY_APP_NAME ? req.headers['fly-client-ip'] || sock.remoteAddress : sock.remoteAddress };
+  const p = { id: ++sid, sock, ip: session ? req.headers['x-hum-client-ip'] || sock.remoteAddress : process.env.FLY_APP_NAME ? req.headers['fly-client-ip'] || sock.remoteAddress : sock.remoteAddress };
   const deadline = setTimeout(() => { if (!p.name) sock.destroy(); }, 10000);
   socket(sock, s => {
     if (Buffer.isBuffer(s)) {
@@ -474,9 +419,9 @@ srv.on('upgrade', (req, sock, head) => {
     Promise.resolve().then(() => { if (!sock.destroyed && (m[0] === 'hello' || P.get(p.id) === p)) return on[m[0]](p, m[1]); })
       .catch(e => { console.error(m[0], e); sock.destroy(); });
   },
-    () => { clearTimeout(deadline); if (!P.has(p.id) || P.get(p.id) !== p) return; depart(p); P.delete(p.id); entityVoice.leave(p); if (p.name) { all('leave', { id: p.id }); log(`${p.name} left (${P.size} here)`); try { save(); } catch (e) { console.error(e); } } }, undefined, head);
+    () => { clearTimeout(deadline); if (!P.has(p.id) || P.get(p.id) !== p) return; depart(p); P.delete(p.id); report(); entityVoice.leave(p); if (p.name) { all('leave', { id: p.id }); log(`${p.name} left (${P.size} here)`); try { save(); } catch (e) { console.error(e); } } }, undefined, head);
 });
-srv.listen(PORT, () => {
+srv.listen(PORT, session ? '127.0.0.1' : undefined, () => {
   const ips = Object.values(require('os').networkInterfaces()).flat().filter(a => a && a.family === 'IPv4' && !a.internal).map(a => a.address);
   log(`world ${W.seed}, ${Object.keys(W.players).length} legacy saves, ${Object.keys(W.accounts).length} accounts. Open http://${ips[0] || 'localhost'}:${srv.address().port}/ on the same network`);
   if (process.send) process.send({ port: srv.address().port });

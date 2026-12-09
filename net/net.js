@@ -14,15 +14,16 @@
   NT.send = (t, d) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify([t, d])); };
   NT.sendObject = packet => { if (ws?.readyState === 1) ws.send(JSON.stringify(packet)); };
   NT.sendBinary = packet => { if (NT.live && ws?.readyState === 1 && ws.bufferedAmount < 32050) ws.send(packet); };
-  NT.connect = (url, credentials) => {
+  NT.connect = (url, credentials, code) => {
     NT.close();
+    if (code) { url = new URL(url); url.searchParams.set('s', code); }
     const sock = ws = new g.WebSocket(url);
     sock.onopen = () => { if (ws === sock) NT.send('hello', credentials); };
     sock.onerror = () => { if (ws === sock) emit('error'); };
-    sock.onmessage = e => { if (ws !== sock) return; let m; try { m = JSON.parse(e.data); } catch (x) { return; } const [t, d] = Array.isArray(m) ? m : m?.t === 'ent-say' ? [m.t, m] : []; if (!t) return; if (got[t]) got[t](d); emit(t, d); };
-    sock.onclose = () => { if (ws !== sock) return; ws = null; NT.live = false; peers.clear(); resetCoop(); emit('close'); }; return NT;
+    sock.onmessage = e => { if (ws !== sock) return; let m; try { m = JSON.parse(e.data); } catch (x) { return; } const [t, d] = Array.isArray(m) ? m : m?.t === 'ent-say' ? [m.t, m] : []; if (!t) return; if (t === 'welcome') NT.code = code; if (got[t]) got[t](d); emit(t, d); };
+    sock.onclose = () => { if (ws !== sock) return; ws = null; NT.live = false; NT.code = null; peers.clear(); resetCoop(); emit('close'); }; return NT;
   };
-  NT.close = () => { const sock = ws; ws = null; NT.live = false; peers.clear(); resetCoop(); if (sock) { H.voice?.stop(); H.entityVoice?.stop(); sock.close(); } };
+  NT.close = () => { const sock = ws; ws = null; NT.live = false; peers.clear(); resetCoop(); NT.code = null; if (sock) { H.voice?.stop(); H.entityVoice?.stop(); sock.close(); } };
   NT.chat = text => NT.send('chat', { text });
   NT.save = () => { if (NT.live) NT.send('me', { me: W().me, read: W().read, rev: revision }); };   // call instead of writing localStorage
 
