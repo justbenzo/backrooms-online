@@ -1,0 +1,1 @@
+window.OUTFIT_KIT={"slot": {"cone": "hat", "lampshade": "hat", "hardhat": "hat", "propeller": "hat", "santa": "hat", "earmuffs": "hat", "flippers": "feet", "duck": "kit", "suit_camo": "suit"}, "suit": ["4e3a10", "98740c", "d4b30e", "f3dc2b", "fff792"]};

@@ -197,7 +197,7 @@
     Object.assign(r, next, { z: Math.max(q.th.wz ?? -99, N().floor(q, next.x, next.y)) + .15 });
     return true;
   };
-  C.paddle = (q, r, ps, dt, flags, rs = [], t = 0) => {
+  C.paddle = (q, r, ps, dt, flags, rs = [], t = 0, hit = () => {}) => {
     let x = 0, y = 0, left = 0, right = 0;
     for (const p of ps) {
       const [u, v] = p.paddle || [0, 0], n = Math.hypot(u, v); if (n < .01) continue;
@@ -218,12 +218,14 @@
       for (const o of rs) if (o !== r) {
         const d = near(next, o), gap = C.radius(r) + C.radius(o);
         if (d < gap && d > 1e-6) {
+          hit(r); hit(o);
           const push = Math.min(.04, (gap - d) * .55), px = (o.x - next.x) / d * push, py = (o.y - next.y) / d * push;
           moveRaft(q, o, { ...o, x: o.x + px, y: o.y + py }, rs);
           next.x -= px; next.y -= py;
         }
       }
       if (!moveRaft(q, r, next, rs)) {
+        hit(r);
         const slide = { ...r };
         N().step(q, slide, x, y, C.radius(r));
         if (near(r, slide) > 1e-7 && moveRaft(q, r, slide, rs)) continue;

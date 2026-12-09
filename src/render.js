@@ -69,7 +69,7 @@ vec3 room(ivec2 w, vec2 wob, bool sh){
   int gi=(c&3)==3?0:int(m.a*255.+.5); float em=m.r*uEm[gi];
   return k*L*1.25+k*em*1.9; }
 vec4 spr(ivec2 q){ if(q.x<0||q.y<0||q.x>=uSpr.x||q.y>=uSpr.y) return vec4(0); return texelFetch(tHC,uCell.xy+q,0); }
-vec3 heroCol(ivec2 q, vec4 s, float z, ivec2 w){ if(uTint.r>=0.){ float l=dot(s.rgb,vec3(.299,.587,.114)), d=max(max(s.r,s.g),s.b)-min(min(s.r,s.g),s.b); s.rgb=mix(s.rgb,min(vec3(1),l*uTint*1.1),clamp(d*4.,0.,1.)); } vec3 nc=texelFetch(tHN,uCell.xy+q,0).rgb*2.-1.; vec3 n=normalize(vec3((nc.x+nc.y)*.7071,(nc.y-nc.x)*.7071,nc.z)); vec3 L=uAmb*3.2+.15;
+vec3 heroCol(ivec2 q, vec4 s, float z, ivec2 w){ if(uTint.r>=0.&&texelFetch(tHN,uCell.xy+q,0).a>.998){ float l=dot(s.rgb,vec3(.299,.587,.114)), d=max(max(s.r,s.g),s.b)-min(min(s.r,s.g),s.b); s.rgb=mix(s.rgb,min(vec3(1),l*uTint*1.1),clamp(d*4.,0.,1.)); } vec3 nc=texelFetch(tHN,uCell.xy+q,0).rgb*2.-1.; vec3 n=normalize(vec3((nc.x+nc.y)*.7071,(nc.y-nc.x)*.7071,nc.z)); vec3 L=uAmb*3.2+.15;
   vec3 P=vec3(uHero.xy,uHero.z+1.3);
   for(int i=0;i<uN;i++){ vec3 d=uLp[i].xyz-P; float r2=dot(d,d), r=sqrt(r2); vec3 u=d/r; float lobe=dot(uLd[i],uLd[i])<.5?1.:max(dot(-u,uLd[i]),0.); float wd=max(1.-pow(r/uLs[i].z,4.),0.); L+=uLc[i]*uVis[i]*lobe*wd*wd*uLs[i].w/(r2+1.6)*(.62+.70*max(dot(n,u)*.8+.2,0.))*1.05; }
   return lin(s.rgb)*band(min(L,vec3(1.7)),w)*1.25; }
@@ -145,7 +145,7 @@ void main(){ ivec2 v=ivec2(int(gl_FragCoord.x),uRes.y-1-int(gl_FragCoord.y)), w=
   if(uGlow<0.){ if(s.a<.5||!fl||p0.z>uAt.z+.9) discard; o=vec4(.015,.05,.09,-uGlow); return; }   // a shadow: only ever on the ground
   if(s.a<.5){ if(uGlow>0.||!fl||uAt.z<uWz) discard; vec2 e=(vec2(q)-vec2(uMark))/vec2(9.5,4.6); float d=dot(e,e); if(d>1.||(1.-d)*1.4<bay(w)) discard; o=vec4(0,0,0,.36); return; }
   if(uGlow>0.){ o=vec4(s.rgb*uGlow,1); return; }
-  if(uTint.r>=0.){ float l=dot(s.rgb,vec3(.299,.587,.114)), d=max(max(s.r,s.g),s.b)-min(min(s.r,s.g),s.b); s.rgb=mix(s.rgb,min(vec3(1),l*uTint*1.1),clamp(d*4.,0.,1.)); }
+  if(uTint.r>=0.&&texelFetch(tN,uFc.xy+q,0).a>.998){ float l=dot(s.rgb,vec3(.299,.587,.114)), d=max(max(s.r,s.g),s.b)-min(min(s.r,s.g),s.b); s.rgb=mix(s.rgb,min(vec3(1),l*uTint*1.1),clamp(d*4.,0.,1.)); }
   vec3 nc=texelFetch(tN,uFc.xy+q,0).rgb*2.-1., n=normalize(vec3((nc.x+nc.y)*.7071,(nc.y-nc.x)*.7071,nc.z)), L=uAmb*2.2+uPlus, P=vec3(uAt.xy,uAt.z+1.3);
   for(int i=0;i<uN;i++){ vec3 d=uLp[i].xyz-P; float r2=dot(d,d), r=sqrt(r2); vec3 u=d/r; float lobe=dot(uLd[i],uLd[i])<.5?1.:max(dot(-u,uLd[i]),0.), wd=max(1.-pow(r/uLs[i].z,4.),0.); L+=uLc[i]*uVis[i]*lobe*wd*wd*uLs[i].w/(r2+1.6)*(.62+.70*max(dot(n,u)*.8+.2,0.))*1.05; }
   vec3 c=lin(s.rgb)*band(min(L,vec3(1.7)),w)*1.25; float z=uAt.z+float(uMark.y-q.y)/20.; if(uAt.z<uWz&&z<uWz) c=mix(c,c*uWater*2.4+uWater*.02,.75);

@@ -30,7 +30,7 @@ HUM.room({
   ],
   walls: [
     ['steel', 'y', 2.2, 0, { id: 'A', to: 'l1-store', at: 'M', label: 'Door to the store', ramp: HUM.C.grey }],
-    ['lockers', 'y', 5.2, 0, { say: ['A row of lockers, one per operative. Every door has a name on it, and every name is the same handwriting.'] }],
+    ['lockers', 'y', 5.2, 0, { wardrobe: 1, label: 'Your locker', say: ['A row of lockers, one per operative. Every door has a name on it, and every name is the same handwriting.'] }],
     ['screen', 'y', 9.4, 0, { kind: 'map', dot: 4, say: ['A map of the levels the M.E.G. has charted. Most of it is a grey you can only see by looking slightly away.'] }],
     ['shutter', 'x', 0, 12, { w: 3.4, id: 'E', to: 'l0-threshold', at: 'A', oneway: 1, label: 'Expedition door', verb: 'Set off', say: ['The door everyone goes out by. Chalked on it, a tally of trips. Under it, a shorter tally.'] }],
     ['vent', 'x', 0, 6.4], ['outlet', 'y', 15.6, 0], ['clock', 'y', 8.5, 0, { say: ['It keeps good time. Under it, someone has written WHOSE?'] }]

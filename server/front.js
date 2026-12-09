@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Serve the game and run private worlds on demand.
 const fs = require('fs'), path = require('path'), http = require('http'), net = require('net'), crypto = require('crypto'), { fork } = require('child_process');
+const ACH = require('./achievements');
 const Auth = require('./auth'), Brain = require('./brain'), { route, json } = require('./files'), { frame, socket, upgrade } = require('./websocket');
 const DATA = path.resolve(process.env.DATA_DIR ?? __dirname), WORLDS = path.join(DATA, 'sessions'), ACCOUNTS = path.join(DATA, 'accounts.json');
 const argv = process.argv.slice(2), PORT = Number(argv.find(a => /^\d+$/.test(a)) ?? process.env.PORT ?? 8080);
@@ -59,6 +60,26 @@ function start(code) {
   child.on('message', async m => {
     if (m.port) { clearTimeout(s.boot); s.port = m.port; idle(s); send(s, { brain: brain.connected }); ready(m.port); }
     if (m.players) s.players = m.players;
+    if (m.award || m.outfit) {
+      const { key, id, outfit } = m.award || m.outfit, rec = accounts[key];
+      if (!rec) return;
+      const achievements = rec.achievements || [];
+      try {
+        if (m.award && ACH.get(id) && !achievements.includes(id)) {
+          const next = [...achievements, id];
+          write(ACCOUNTS, { ...accounts, [key]: { ...rec, achievements: next } });
+          rec.achievements = next;
+          for (const world of active.values()) send(world, { award: { key, id } });
+        } else if (m.outfit) {
+          const next = ACH.clean(outfit, achievements);
+          if (!next) return;
+          write(ACCOUNTS, { ...accounts, [key]: { ...rec, outfit: next } });
+          rec.outfit = next;
+          for (const world of active.values()) send(world, { outfit: { key, outfit: next } });
+        }
+      } catch (e) { console.error(code, e); }
+      return;
+    }
     if (m.cancel) s.calls.get(m.cancel)?.abort();
     if (!m.id || s.stopping) return;
     const c = new AbortController();
@@ -70,11 +91,13 @@ function start(code) {
         const auth = await authenticate(m.credentials, m.ip, () => !c.signal.aborted && !s.stopping);
         if (auth?.rec) {
           const { key, issued, rec } = auth;
+          const current = accounts[key] || rec;
           if (!m.credentials.token) {
-            const saved = { outfit: {}, achievements: [], ...rec, col: rec.col ?? Object.keys(accounts).length % 8, token: Auth.digest(issued) };
+            const saved = { outfit: {}, achievements: [], ...current, col: current.col ?? Object.keys(accounts).length % 8, token: Auth.digest(issued) };
             write(ACCOUNTS, { ...accounts, [key]: saved }); accounts[key] = saved;
           }
-          result = { key, issued, name: rec.name, col: accounts[key].col };
+          const { name, col, outfit, achievements } = accounts[key];
+          result = { key, issued, name, col, outfit, achievements };
         } else result = auth;
       }
     } catch (e) { console.error(code, e); result = m.op ? null : { code: 'busy', why: 'Could not sign in. Try again shortly' }; }
@@ -116,7 +139,7 @@ const srv = http.createServer((req, res) => {
     if (req.url.endsWith('?join=1') && (closing || (s ? s.stopping : active.size >= MAX))) return reply(503, { why: BUSY });
     return reply(200, { ok: true, players: s?.players.length || 0 });
   }
-  route(req, res, DATA, status);
+  if (!ACH.serve(req, res)) route(req, res, DATA, status);
 });
 const refuse = (sock, status, why = '') => sock.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: ${Buffer.byteLength(why)}\r\n\r\n${why}`);
 const brains = new Set();

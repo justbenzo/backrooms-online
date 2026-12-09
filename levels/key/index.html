@@ -1,0 +1,3250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Backrooms Online — Gameplay Key</title>
+<meta name="claude:search" content="A visual design key for a co-op isometric Backrooms game. A clickable map shows how the levels connect and whether each is built, designed or proposed. Each level's card gives its sequence of beats, co-op hook, entities, reference games ranked improvements, timing estimates and fun-checklist score. It works as a level design document and gameplay flowchart.">
+
+<style>
+:root{color-scheme:dark;--bg:#171610;--panel:#201e15;--line:#46402b;--ink:#f6efda;--muted:#c3b897;--yellow:#ffdb70;--built:#e4c260;--designed:#8adac8;--proposed:#c2a7ed}
+*{box-sizing:border-box}body{margin:0;background:repeating-linear-gradient(90deg,#19180f 0 1px,transparent 1px 23px),var(--bg);color:var(--ink);font:15px/1.55 system-ui,sans-serif}main{max-width:1380px;margin:auto;padding:20px clamp(14px,3vw,40px) 40px}h1,h2,h3,p{margin:0}h1{font-size:clamp(30px,4vw,48px);line-height:1.04;letter-spacing:-.045em}h2{font-size:20px}h3{font-size:15px}a{color:var(--yellow);text-underline-offset:3px}button,input{font:inherit;accent-color:var(--yellow)}button{color:var(--ink);background:#2e2a1c;border:1px solid var(--line);padding:5px 9px;cursor:pointer}button:hover{border-color:var(--yellow)}:focus-visible{outline:2px solid var(--yellow);outline-offset:3px}.head{display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:14px;border-bottom:1px solid var(--line);padding:12px 0 17px}.head p{color:var(--muted);margin-top:6px}.meta,nav{display:flex;gap:12px;flex-wrap:wrap}.meta{color:var(--muted);font-size:13px}.panel{border:1px solid var(--line);background:var(--panel);margin-top:16px;padding:16px;min-width:0}.work{display:grid;grid-template-columns: minmax(0,1.12fr) minmax(0,1fr);gap:16px;align-items:start}.controls,.legend,.chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}.controls{margin:9px 0;color:var(--muted);font-size:13px}.legend{font-size:13px;color:var(--muted);margin-bottom:12px}.key{display:inline-flex;align-items:center;gap:6px}.key::before{content:"";width:9px;height:9px;background:var(--status)}.built{--status:var(--built)}.designed{--status:var(--designed)}.proposed{--status:var(--proposed)}.mapScroll{overflow:auto;border:1px solid var(--line);background:radial-gradient(ellipse at 45% 25%,#373021,#18170f 73%)}#map{display:block;width:100%;min-width:515px}.route{stroke:var(--status);stroke-width:1.6;opacity:.46;fill:none}.route.discovery,.route.designed{stroke-dasharray:5 4}.route.proposed{stroke-dasharray:2 5}.route.near{opacity:1;stroke-width:2.3}.node{cursor:pointer}.node rect{fill:#252117;stroke:var(--status);stroke-width:1.2}.node text{fill:var(--ink);text-anchor:middle;font-size:14px;font-weight:650;pointer-events:none}.node[aria-pressed=true] rect{fill:#59461c;stroke-width:3}.node:hover rect,.node:focus rect{fill:#51452d;stroke-width:2.4}.node:focus{outline:none}.map-caption{color:var(--muted);font-size:13px;margin-top:9px}.badge{color:var(--status);font-size:12px;text-transform:uppercase;font-weight:750;letter-spacing:.09em}.card-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.summary{color:var(--muted);margin:7px 0 13px}.card-section{margin:13px 0}.timeline{display:flex;gap:6px;overflow-x:auto;padding:5px 2px 10px;margin:3px 0 0;list-style:none}.beat{flex:1 0 137px;padding:8px;border-top:3px solid var(--yellow);background:#2d281a;font-size:13px}.beat span{display:block;color:var(--yellow);font:12px ui-monospace,monospace}.beat b{display:block;margin:4px 0}.criteria{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}.criterion{font-size:12px;border:1px solid var(--line);padding:3px 6px;color:var(--muted)}.criterion.pass{background:#3c341d;color:var(--yellow);border-color:#756337}.details{margin:0;display:grid;grid-template-columns:80px auto;gap:5px 9px;font-size:14px}.details dt{font-weight:700}.details dd{margin:0}.exits{margin:5px 0;padding:0;list-style:none}.exits li{border-top:1px solid var(--line);padding:6px 0;display:flex;align-items:baseline;gap:8px;font-size:13px}.exits button{flex:none}.exits span{color:var(--muted)}.icon{width:20px;height:20px;vertical-align:middle;fill:none;stroke:var(--yellow);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.legend-grid,.ref-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(186px,1fr));gap:10px 18px;margin-top:9px}.ref-grid p,.legend-grid p{color:var(--muted);font-size:13px}.footer{margin-top:14px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}@media(max-width:1000px){.work{grid-template-columns:1fr}}
+.critique{background:#2d281a;border:1px solid #756337;border-top:3px solid var(--yellow);padding:14px;margin:14px 0}.critique h3{font-size:19px}.critique p{margin:7px 0}.review-note,.engine{color:var(--muted);font-size:13px}.verdict{padding:2px 7px;border:1px solid #756337;color:var(--yellow);font-size:13px}.timings{list-style:none;padding:0;margin:10px 0}.timings li{margin:6px 0}.time-label{display:flex;justify-content:space-between;gap:10px;font-size:13px}.time-track{height:7px;background:#18170f}.time-max{height:100%;background:#7a6336}.time-min{height:100%;background:var(--yellow)}.improvements{padding-left:1.55em;margin:8px 0}.improvements li{padding:7px 0;border-top:1px solid var(--line)}.improvements li::marker{color:var(--yellow);font-weight:bold}.effort{display:inline-block;border:1px solid #756337;color:var(--yellow);padding:0 5px;margin-left:7px;font-size:12px;vertical-align:middle}.controls select{max-width:100%;color:var(--ink);background:#2e2a1c;border:1px solid var(--line);padding:4px;font:inherit}
+</style>
+</head>
+<body>
+<main>
+<header class="head">
+<div><h1>Backrooms Online</h1><p>Gameplay key and expedition routes</p></div>
+<div class="meta"><time id="updated"></time><nav aria-label="Design notes"><a href="levels.md">Level notes</a><a href="#ai-title">AI characters</a><a href="#across-title">Across the game</a><a href="research.md">Research</a><a href="generator.md">Generator</a></nav></div>
+</header>
+<div class="work">
+<section class="panel" aria-labelledby="map-title">
+<h2 id="map-title">Expedition map</h2>
+<div class="controls" id="filters"></div>
+<div class="controls"><label for="level-order">Level order</label><select id="level-order"><option value="catalogue">Catalogue order</option><option value="need">Most improvement needed</option></select><label for="level-picker">Jump to level</label><select id="level-picker"></select></div>
+<p id="priority-guide" class="map-caption" hidden></p>
+<div class="legend" id="status-legend"></div>
+<div class="mapScroll"><svg id="map" role="group" aria-label="Selectable levels and routes"></svg></div>
+<p class="map-caption">Arrows show travel direction. Dashed Hub doors require prior discovery. The map groups rooms by level and includes Base Alpha and the suitcase as separate stops.</p>
+</section>
+<section class="panel" id="card" aria-label="Selected level"></section>
+</div>
+<section class="panel" aria-labelledby="ai-title"><h2 id="ai-title">AI characters</h2><p id="ai-summary" class="summary"></p><div id="ai-topics" class="ref-grid"></div><p class="footer"><a href="ai-characters.md">Read the AI character design</a></p></section>
+<section class="panel" aria-labelledby="across-title"><h2 id="across-title">Across the game</h2><ol id="across" class="improvements"></ol></section>
+<section class="panel"><h2>Isometric reference comparisons</h2><div id="comparisons" class="ref-grid"></div></section>
+<section class="panel"><h2>Mechanics</h2><div class="legend-grid" id="mechanics"></div></section>
+<section class="panel"><h2>Reference games</h2><div class="ref-grid" id="games"></div></section>
+<footer class="footer"><a href="UPDATING.md">Update this key</a></footer>
+</main>
+<script type="application/json" id="data">
+{
+  "updated": "2026-12-08",
+  "defaultLevel": "base",
+  "mapSize": [
+    766,
+    306
+  ],
+  "statuses": {
+    "built": "Built",
+    "designed": "Designed",
+    "proposed": "Proposed"
+  },
+  "filters": [
+    {
+      "id": "built",
+      "label": "Built routes",
+      "enabled": true
+    },
+    {
+      "id": "designed",
+      "label": "Designed routes",
+      "enabled": true
+    },
+    {
+      "id": "proposed",
+      "label": "Proposal routes",
+      "enabled": true
+    },
+    {
+      "id": "discovery",
+      "label": "Discovery doors",
+      "enabled": false
+    }
+  ],
+  "checklist": [
+    {
+      "id": "G",
+      "label": "Goal"
+    },
+    {
+      "id": "D",
+      "label": "Co-op"
+    },
+    {
+      "id": "S",
+      "label": "Stakes"
+    },
+    {
+      "id": "E",
+      "label": "Escalation"
+    },
+    {
+      "id": "C",
+      "label": "Climax"
+    },
+    {
+      "id": "R",
+      "label": "Release"
+    },
+    {
+      "id": "T",
+      "label": "Story"
+    }
+  ],
+  "levels": [
+    {
+      "id": "l0",
+      "label": "Level 0",
+      "title": "Level 0 · Threshold",
+      "status": "built",
+      "position": [
+        1,
+        1
+      ],
+      "summary": "l0-threshold links the Arch Room, Level 4 and the procedural carpet maze (gen.js). The Arch Room's glitch reaches Level 37. Generated exits include one-way falls to Level 1.",
+      "beats": [
+        {
+          "time": "0–0.5",
+          "title": "Depart",
+          "detail": "Spot the broken rhythm of the lights and pick a doorway."
+        },
+        {
+          "time": "0.5–2",
+          "title": "Read the room",
+          "detail": "Find the Arch Room's out-of-step wallpaper or compare anomalies in the generated halls."
+        },
+        {
+          "time": "2–4",
+          "title": "Commit",
+          "detail": "Step into the chlorine wall to reach 37, find a fall to 1, or regroup and use the office door."
+        }
+      ],
+      "coop": "Shared scouting and route choice. Everyone can leave independently.",
+      "entities": "None in the spawn table.",
+      "recovery": "Remembered exits and the minimap help retrace. A one-way fall forces friends to follow or later rendezvous.",
+      "score": [
+        "R",
+        "T"
+      ],
+      "mechanics": [
+        "nav"
+      ],
+      "references": [
+        "We Were Here",
+        "Project Zomboid"
+      ],
+      "sources": [
+        {
+          "label": "Wikidot",
+          "url": "https://backrooms-wiki.wikidot.com/level-0"
+        }
+      ],
+      "critique": {
+        "pace": "Too short",
+        "complexity": "Too simple",
+        "priority": "High",
+        "beats": [
+          {
+            "title": "Depart",
+            "min": 0.4,
+            "max": 0.8
+          },
+          {
+            "title": "Read the room",
+            "min": 0.6,
+            "max": 1.5
+          },
+          {
+            "title": "Commit",
+            "min": 0.3,
+            "max": 0.7
+          }
+        ],
+        "total": [
+          1.3,
+          3
+        ],
+        "verdict": "Arch route baseline. The office door can end the visit in under a minute. A generated fall can take several extra rooms, with long stretches of walking and no guaranteed fall. Flicker suggests mood before it suggests a goal. The chlorine reveal gives a release and story, yet one scout can find and take it before the others understand why.",
+        "isometric": "First-person wallpaper can fill your view. Here its seam is a few wall pixels and a cutaway can erase the reveal. Repeat the discontinuity across the floor, hide the destination until approached and let the group see which friend is inspecting it.",
+        "improvements": [
+          {
+            "change": "Pulse a discontinuity from wallpaper onto carpet near the first fork.",
+            "why": "The crew can point at something visibly wrong within 30 seconds.",
+            "reference": "Darkwood",
+            "effort": "S",
+            "engine": "R13 cutaways and lighting"
+          },
+          {
+            "change": "Rework the arch route around a plate that makes a second seam flicker for a runner. Keep the office door direct.",
+            "why": "The chlorine reveal becomes the payoff to a call between friends.",
+            "reference": "We Were Here",
+            "effort": "M",
+            "engine": "R15 hold and grace; new floor response art"
+          },
+          {
+            "change": "Mark a fall with a scuffed landing symbol and show that symbol beside the last scout's room after they drop.",
+            "why": "A sudden split becomes a short regroup story with a known destination.",
+            "reference": "Project Zomboid",
+            "effort": "M",
+            "engine": "R16 discoveries; new shared arrival marker"
+          }
+        ]
+      },
+      "aiHook": "M.E.G. guide Inez Vale lends a torch and pairs a lever holder with a runner. Her loss demonstrates the Smiler's rule before the crew makes the crossing itself."
+    },
+    {
+      "id": "l1",
+      "label": "Level 1",
+      "title": "Level 1 · Habitable Zone",
+      "status": "built",
+      "position": [
+        1,
+        0
+      ],
+      "summary": "l1-bay fusebox powers the shutter to l1-store. The store has the pink key and doors to Base Alpha and Hub. The bay reaches Level 2 via blue steel, and gen.js adds occasional one-way hot doors to its boiler.",
+      "beats": [
+        {
+          "time": "0–0.5",
+          "title": "Trace the cable",
+          "detail": "See the dead shutter and the missing fuse."
+        },
+        {
+          "time": "0.5–2",
+          "title": "Search",
+          "detail": "Search containers for a fuse, including the generated halls through the yellow door if needed."
+        },
+        {
+          "time": "2–3",
+          "title": "Restore power",
+          "detail": "Seat the fuse, wake the bay lamps and open the store."
+        },
+        {
+          "time": "3–4",
+          "title": "Take stock",
+          "detail": "Read the shift log, collect the pink key and choose the Hub stairwell or Level 2."
+        }
+      ],
+      "coop": "Friends can scout or escort. One person can restore power alone.",
+      "entities": "Smilers and Skin-Stealers, contingent on spawns.",
+      "recovery": "Steady light discourages approach. Face a Smiler with your torch off to disengage. A catch can displace players and leave carried kit to recover. The blue exit bypasses the shutter puzzle.",
+      "score": [
+        "G",
+        "S",
+        "E",
+        "C",
+        "R"
+      ],
+      "mechanics": [
+        "nav",
+        "light"
+      ],
+      "references": [
+        "Project Zomboid",
+        "Lethal Company",
+        "It Takes Two"
+      ],
+      "sources": [
+        {
+          "label": "Wikidot",
+          "url": "https://backrooms-wiki.wikidot.com/level-1"
+        }
+      ],
+      "critique": {
+        "pace": "Right when the fuse turns up",
+        "complexity": "Too simple once found",
+        "priority": "High",
+        "beats": [
+          {
+            "title": "Trace the cable",
+            "min": 0.4,
+            "max": 0.8
+          },
+          {
+            "title": "Search",
+            "min": 1,
+            "max": 4
+          },
+          {
+            "title": "Restore power",
+            "min": 0.2,
+            "max": 0.5
+          },
+          {
+            "title": "Take stock",
+            "min": 0.5,
+            "max": 1
+          }
+        ],
+        "total": [
+          2.1,
+          6.3
+        ],
+        "verdict": "Shutter route baseline, assuming a fuse is found. The bay defines no fixed fuse pickup and container contents can vary by seed. The blue exit can skip the whole task. Search mostly asks several people to open things, and the first dangerous room starts empty. Power-on is a strong release after a weakly signposted search.",
+        "isometric": "First-person darkness hides what's beside you. From above, the shutter and loot route can be readable even when the hazard is dim. Use clear floor boundaries for useful light and leave gaps big enough to agree on which friend is crossing.",
+        "improvements": [
+          {
+            "change": "Guarantee one fuse in a marked service crate visible from the adjacent generated entry hall.",
+            "why": "A short, directed supply run replaces uncertain container grinding.",
+            "reference": "Lethal Company",
+            "effort": "S",
+            "engine": "R12 authored loot and item gate"
+          },
+          {
+            "change": "Rework the return with two refuge pools and a held service lamp. Give the carrier a slower steady-light route.",
+            "why": "The lamp operator can see the carrier take a real risk and time a handoff.",
+            "reference": "Darkwood",
+            "effort": "M",
+            "engine": "R15 hold and flagged lights; R14 Smiler"
+          },
+          {
+            "change": "Teach the Smiler response near a safe doorway with a visible eyes fade when a facing player turns off their torch.",
+            "why": "Players learn how to disengage and can talk a friend through it.",
+            "reference": "Phasmophobia",
+            "effort": "S",
+            "engine": "R14 sound and LOS; new eyes-fade feedback"
+          }
+        ]
+      },
+      "aiHook": "A wandering M.E.G. technician offers a spare fuse lead after an escort to the shutter. Friends choose who stays on bay lookout and whether the detour is worth the help."
+    },
+    {
+      "id": "l2",
+      "label": "Level 2",
+      "title": "Level 2 · Abandoned Utility Halls",
+      "status": "built",
+      "position": [
+        2,
+        0
+      ],
+      "summary": "l2-pipes links Levels 1, 4, the pink-key sandrooms and l2-boiler. gen2.js stages Steam Line at 1,0, Series at 0,1 and Hot Spot at -1,0 relative to the generated origin. Some generated halls offer one-way white doors to 4.",
+      "beats": [
+        {
+          "time": "0–0.5",
+          "title": "Pick the grey door",
+          "detail": "Enter the generated halls from the boiler."
+        },
+        {
+          "time": "0.5–2",
+          "title": "Stop the steam",
+          "detail": "Hold the valve, cross the push, relay from the far side and resolve the split crate."
+        },
+        {
+          "time": "2–4",
+          "title": "Light the Series",
+          "detail": "One holds eight tubes on, another seats a fuse for the emergency lights."
+        },
+        {
+          "time": "4–5",
+          "title": "Stoke and cross",
+          "detail": "Open the soft wall for 20 seconds and regroup in the office."
+        }
+      ],
+      "coop": "Held relay, chicken-shaped loot choice and shared timing. Generated paths allow separate visits to these pieces.",
+      "entities": "Smiler in Level 2. Darkness creates exposure in the Series.",
+      "recovery": "Steam pushes back. Near and far valves plus solo grace support retries. A failed crate decision loses its contents. The wall can be stoked again, and the existing white exits remain options.",
+      "score": [
+        "D",
+        "S",
+        "E",
+        "C",
+        "R",
+        "T"
+      ],
+      "mechanics": [
+        "hold",
+        "flow",
+        "split",
+        "light",
+        "timer"
+      ],
+      "references": [
+        "It Takes Two",
+        "Overcooked",
+        "Rhythm Doctor"
+      ],
+      "sources": [
+        {
+          "label": "Wikidot",
+          "url": "https://backrooms-wiki.wikidot.com/level-2"
+        }
+      ],
+      "critique": {
+        "pace": "Right on the set-piece tour",
+        "complexity": "Uneven dependency",
+        "priority": "Medium",
+        "beats": [
+          {
+            "title": "Pick the grey door",
+            "min": 0.5,
+            "max": 1
+          },
+          {
+            "title": "Stop the steam",
+            "min": 1,
+            "max": 2
+          },
+          {
+            "title": "Light the Series",
+            "min": 1.5,
+            "max": 3
+          },
+          {
+            "title": "Stoke and cross",
+            "min": 0.5,
+            "max": 1
+          }
+        ],
+        "total": [
+          3.5,
+          7
+        ],
+        "verdict": "Includes travel via the generated origin between pieces. Direct pipes-to-office travel can take under a minute. Steam and the fuse carry deliver the rise, but the Series holder faces a long wait while a runner goes to the far toolbox and back to the midpoint socket. Hot Spot's 20-second timer is generous once everyone knows the wall.",
+        "isometric": "First-person steam can obscure the destination. Isometric makes push lanes readable but the Series extends beyond the breaker's screen. Show the protected floor and report the runner's progress at the switch.",
+        "improvements": [
+          {
+            "change": "Mark the valve handoff with matching paint and light up the blocked floor as the steam pressure returns.",
+            "why": "The first shove teaches a visible timing rule.",
+            "reference": "Overcooked",
+            "effort": "S",
+            "engine": "R15 flags and flows; room dressing"
+          },
+          {
+            "change": "Wire three runner landmarks to indicators at the breaker and add a far-side relay once the fuse is seated.",
+            "why": "The holder can call progress and take a turn moving.",
+            "reference": "Lethal Company",
+            "effort": "M",
+            "engine": "R15 hold and lights; new station progress display"
+          },
+          {
+            "change": "Give the soft wall a three-stage cooling glow readable from the stoking handle.",
+            "why": "The exit becomes a group countdown with an intelligible reset.",
+            "reference": "It Takes Two",
+            "effort": "S",
+            "engine": "R15 timed flags and gate; fixture art"
+          }
+        ]
+      },
+      "aiHook": "A researcher at the Steam Line reads the far gauge and can repeat it through the PA. A caller and valve holder can attempt the bypass together or retreat to the slower route."
+    },
+    {
+      "id": "l4",
+      "label": "Level 4",
+      "title": "Level 4 · Abandoned Office",
+      "status": "built",
+      "position": [
+        2,
+        1
+      ],
+      "summary": "l4-floor is playable and links 0, 2, 5 and grassrooms. The cooler split, timed stairwell and watched Level 6 exit exist in the expansion design. Office-phone rhythm is a roadmap idea. The cooler, timed stairwell and watched door are designed expansion pieces.",
+      "beats": [
+        {
+          "time": "0–0.5",
+          "title": "Breathe",
+          "detail": "Enter the lit office and notice the single bright window."
+        },
+        {
+          "time": "0.5–1.5",
+          "title": "Compare exits",
+          "detail": "Inspect the sparse desks, cooler and vending area, then decide between hotel and grass."
+        },
+        {
+          "time": "1.5–2",
+          "title": "Change scene",
+          "detail": "Climb the window or leave by the green-lit exit to the hotel."
+        }
+      ],
+      "coop": "A shared navigation decision in the current floor. Expansion gives the first two players private cooler choices and one watcher a door-holding role.",
+      "entities": "None in either version.",
+      "recovery": "The built exits are reversible. In the design, vending supplies cover a spoiled cooler, and the last watcher gets solo grace for Level 6.",
+      "score": [
+        "R",
+        "T"
+      ],
+      "mechanics": [
+        "nav"
+      ],
+      "references": [
+        "We Were Here",
+        "Keep Talking and Nobody Explodes",
+        "Soundfall"
+      ],
+      "sources": [
+        {
+          "label": "Wikidot",
+          "url": "https://backrooms-wiki.wikidot.com/level-4"
+        }
+      ],
+      "critique": {
+        "pace": "Right as a break",
+        "complexity": "Simple by design",
+        "priority": "Low",
+        "beats": [
+          {
+            "title": "Breathe",
+            "min": 0.2,
+            "max": 0.5
+          },
+          {
+            "title": "Compare exits",
+            "min": 0.3,
+            "max": 0.8
+          },
+          {
+            "title": "Change scene",
+            "min": 0.2,
+            "max": 0.4
+          }
+        ],
+        "total": [
+          0.7,
+          1.7
+        ],
+        "verdict": "Built floor only. The break is brief and the bright window provides a destination within the first half-minute. The apparent detour through desks adds little decision time. Friends can leave independently. The window is the payoff. Cooler choices, timed stairwell and a watched Level 6 door belong to the expansion design.",
+        "isometric": "An ordinary first-person window rewards leaning in. Here the close wall may disappear and the clue can vanish. Bring the sky patch onto the floor and show the watcher and route in the same composition.",
+        "improvements": [
+          {
+            "change": "Cast the window's green rectangle across the path and put the hotel sign at the opposite decision point.",
+            "why": "Friends make a quick, informed choice while talking down from the last scare.",
+            "reference": "Death’s Door",
+            "effort": "S",
+            "engine": "R13 lighting and cutaway; light art"
+          },
+          {
+            "change": "Prototype the optional watched route with a chair near the exit and relay grace for the final watcher.",
+            "why": "One strange rule gives the calm room a memorable group joke.",
+            "reference": "We Were Here",
+            "effort": "M",
+            "engine": "R15 hold and gate; new last-holder countdown; proposed Level 6 entry"
+          },
+          {
+            "change": "Put a line of office gossip on a ringing desk phone beside the junction.",
+            "why": "The pause has a shared discovery while early movers stay nearby.",
+            "reference": "Divinity: Original Sin 2",
+            "effort": "S",
+            "engine": "R12 dressing and interaction"
+          }
+        ]
+      },
+      "aiHook": "A hazmat quartermaster explains the cooler's fixed offers. Friends compare what the next leg needs before each locks in a private pick."
+    },
+    {
+      "id": "l5",
+      "label": "Level 5",
+      "title": "Level 5 · Terror Hotel",
+      "status": "built",
+      "position": [
+        3,
+        1
+      ],
+      "summary": "l5-hall contains ornate furnishings, the return to 4 and the wet-carpet door to 7. Skin-Stealers can wear captured players' appearance, mimic clips and use optional entity voice. Identity voting is a roadmap feature.",
+      "beats": [
+        {
+          "time": "0–0.5",
+          "title": "Read the carpet",
+          "detail": "Find the wet trail under the onward door."
+        },
+        {
+          "time": "0.5–2",
+          "title": "Check the hall",
+          "detail": "Inspect the room and regroup if a stalker appears."
+        },
+        {
+          "time": "2–3",
+          "title": "Leave together",
+          "detail": "Fall back to 4 or take the wet door and count heads on arrival."
+        }
+      ],
+      "coop": "Informal trust and buddy checks. A formal evidence puzzle and vote are planned.",
+      "entities": "Skin-Stealer on eligible visits.",
+      "recovery": "Break sight and leave before it closes the gap. Capture can separate a player and cost gear. The road can return the group after discovery.",
+      "score": [
+        "G",
+        "S",
+        "T"
+      ],
+      "mechanics": [
+        "identity",
+        "light"
+      ],
+      "references": [
+        "Escape the Backrooms",
+        "Lethal Company",
+        "Phasmophobia",
+        "Content Warning"
+      ],
+      "sources": [
+        {
+          "label": "Wikidot",
+          "url": "https://backrooms-wiki.wikidot.com/level-5"
+        }
+      ],
+      "critique": {
+        "pace": "Too short",
+        "complexity": "Too simple",
+        "priority": "High",
+        "beats": [
+          {
+            "title": "Read the carpet",
+            "min": 0.3,
+            "max": 0.6
+          },
+          {
+            "title": "Check the hall",
+            "min": 0.3,
+            "max": 1.2
+          },
+          {
+            "title": "Leave together",
+            "min": 0.2,
+            "max": 0.5
+          }
+        ],
+        "total": [
+          0.8,
+          2.3
+        ],
+        "verdict": "Hotel-to-sea baseline. Both doors work without investigation. With a spawn, a hunt or capture can add minutes, but there is no built identity climax. Players waiting on a buddy check can spend longer talking than playing. The wet door is a strong goal cue and the sea makes a release.",
+        "isometric": "First-person voice impersonation can pull someone toward a blind corner. Isometric shows gait and formation early, and tiny outfits can turn a fair clue into pixel hunting. Use delayed gestures and wall LOS, give the copy and crew comparable silhouettes, and teach two clues that work without voice.",
+        "improvements": [
+          {
+            "change": "Rework the hall as a reception loop. A receptionist gets the last bell symbol and a runner checks the matching luggage tag around the corner.",
+            "why": "A crew can solve an actual discrepancy while a copy closes in.",
+            "reference": "Among Us",
+            "effort": "M",
+            "engine": "R14 Skin-Stealer, LOS and outfit copy; new action evidence"
+          },
+          {
+            "change": "Put one obvious hide prop behind a solid turn and make the lost trail audible there.",
+            "why": "A chase has a readable escape someone can call to a friend.",
+            "reference": "Phasmophobia",
+            "effort": "S",
+            "engine": "R14 chase, hiding and sound; new floor threshold art"
+          },
+          {
+            "change": "Trial an optional escorted check at the wet door. A wrong call lets the copy through for one short encounter. Keep the copied friend active.",
+            "why": "The group owns the accusation and gets a story either way.",
+            "reference": "Among Us",
+            "effort": "L",
+            "engine": "R15 timed flags; new shared evidence, bounded vote and encounter state"
+          }
+        ]
+      },
+      "aiHook": "A false concierge offers a shortcut and asks someone to come alone. Compare its story to a stamped receipt while a partner watches the door. A dressed Skin-Stealer may echo an opted-in clip."
+    },
+    {
+      "id": "l6",
+      "label": "Level 6",
+      "title": "Level 6 · Lights Out",
+      "status": "designed",
+      "position": [
+        3,
+        2
+      ],
+      "summary": "No Level 6 rooms or generator. Design calls for a weak flashlight, dark theme exception, unheard-until-provoked Mimicry and new entries from 4 and 5.",
+      "beats": [
+        {
+          "time": "0–0.5",
+          "title": "Follow the waves",
+          "detail": "Touch the wall and establish a quiet regroup signal."
+        },
+        {
+          "time": "0.5–2",
+          "title": "Flip or creep",
+          "detail": "Volunteer to turn on 40 seconds of light and draw attention, or take the dark route."
+        },
+        {
+          "time": "2–4",
+          "title": "Work the rope",
+          "detail": "The post holder calls the fork to send riders to the far landing and swaps ends."
+        },
+        {
+          "time": "4–5",
+          "title": "Reach the sea stairs",
+          "detail": "Stop for four seconds if tracked, then descend to the aqua light and Level 7."
+        }
+      ],
+      "coop": "Volunteer's dilemma at the switch. A rope operator and rider have different information and must trust the handoff.",
+      "entities": "Designed Mimicry, audible through delayed echoes. Footsteps and switches work as cues with voice off.",
+      "recovery": "Closed fork has a walkable fallback. Silence breaks the hunt. Capture splits the party and drops the backpack. Design includes return to 5 and rare Hub exit.",
+      "score": [
+        "G",
+        "D",
+        "S",
+        "E",
+        "C",
+        "R",
+        "T"
+      ],
+      "mechanics": [
+        "sound",
+        "hold",
+        "fork",
+        "timer"
+      ],
+      "references": [
+        "Project Zomboid",
+        "Don't Starve Together",
+        "PEAK",
+        "Phasmophobia"
+      ],
+      "sources": [
+        {
+          "label": "Wikidot",
+          "url": "https://backrooms-wiki.wikidot.com/level-6"
+        }
+      ],
+      "critique": {
+        "pace": "Right if silence clears quickly",
+        "complexity": "Enough dependency",
+        "priority": "Medium",
+        "beats": [
+          {
+            "title": "Follow the waves",
+            "min": 0.4,
+            "max": 0.8
+          },
+          {
+            "title": "Flip or creep",
+            "min": 0.8,
+            "max": 1.5
+          },
+          {
+            "title": "Work the rope",
+            "min": 1.5,
+            "max": 2.5
+          },
+          {
+            "title": "Reach the sea stairs",
+            "min": 0.5,
+            "max": 1
+          }
+        ],
+        "total": [
+          3.2,
+          5.8
+        ],
+        "verdict": "Projected. Waves offer a first goal. The light gamble raises tension, the rope is the climax and the blue stair is release. The rider depends on the post, but three or four can leave a player idling as dispatcher and rider solve the fork. One failed hunt could turn into repeated stand-still waits.",
+        "isometric": "A first-person flashlight limits the whole image. Here blackening the whole screen makes sprites and click targets disappear. Light a small floor pool around each character, mask threats by LOS and use a coarse sound arc without an exact enemy marker.",
+        "improvements": [
+          {
+            "change": "Use two wave headings, one decoy echo and an explicit silence-clear signal at the sea stair.",
+            "why": "Friends infer direction and learn when hiding has worked.",
+            "reference": "Darkwood",
+            "effort": "M",
+            "engine": "R13 sight and lights; new directional cue and caption"
+          },
+          {
+            "change": "Give the third friend a ready signal at the landing and let the fourth check the next passage while the operator leaves.",
+            "why": "The handoff becomes a team relay instead of a queue.",
+            "reference": "PEAK",
+            "effort": "M",
+            "engine": "R15 rides, holds and forks; new far-landing signal"
+          },
+          {
+            "change": "Ship Mimicry only with a cue for loud movement, a marked refuge and a four-second clear state tested with voice off.",
+            "why": "The crew can choose when to risk noise and recover together.",
+            "reference": "Phasmophobia",
+            "effort": "L",
+            "engine": "R14 entity framework; new hearing AI and search reset"
+          }
+        ]
+      },
+      "aiHook": "Mimicry investigates a deliberate noise marker. One friend can draw it toward an empty pocket while another tracks its approach from a dim checkpoint."
+    },
+    {
+      "id": "l7",
+      "label": "Level 7",
+      "title": "Level 7 · Thalassophobia",
+      "status": "built",
+      "position": [
+        4,
+        2
+      ],
+      "summary": "l7-sea is a vast room with a carpet route and tiled exit to 37. The beast crosses on a timed visual and audio cycle in game.js. The pass has no attack rule.",
+      "beats": [
+        {
+          "time": "0–0.5",
+          "title": "Leave the room",
+          "detail": "Locate the near lamp and the wet carpet."
+        },
+        {
+          "time": "0.5–1.5",
+          "title": "Read the water",
+          "detail": "Follow the lamps. The beast may pass underneath during the crossing."
+        },
+        {
+          "time": "1.5–2",
+          "title": "Reach tile",
+          "detail": "Find the freestanding doorway and surface in Level 37's Deep End."
+        }
+      ],
+      "coop": "Shared sighting and route calls. Walking alone works the same.",
+      "entities": "Periodic underwater silhouette and rumble.",
+      "recovery": "Return to 5 or follow lamps back to the carpet. Current fear is atmospheric.",
+      "score": [
+        "E",
+        "R",
+        "T"
+      ],
+      "mechanics": [
+        "sound",
+        "light"
+      ],
+      "references": [
+        "Don't Starve Together",
+        "Hades",
+        "Paddle Paddle Paddle"
+      ],
+      "sources": [
+        {
+          "label": "Wikidot",
+          "url": "https://backrooms-wiki.wikidot.com/level-7"
+        }
+      ],
+      "critique": {
+        "pace": "Too short for a featured scare",
+        "complexity": "Too simple",
+        "priority": "High",
+        "beats": [
+          {
+            "title": "Leave the room",
+            "min": 0.3,
+            "max": 0.6
+          },
+          {
+            "title": "Read the water",
+            "min": 0.3,
+            "max": 0.8
+          },
+          {
+            "title": "Reach tile",
+            "min": 0.1,
+            "max": 0.3
+          }
+        ],
+        "total": [
+          0.7,
+          1.7
+        ],
+        "verdict": "Direct carpet route. The 38-second beast cycle can pass outside the group's view, and it has no attack. Once the carpet is located the group mostly walks at wading speed. Tiled light gives a strong release, but arriving there need not follow any scare.",
+        "isometric": "A first-person ocean hides scale below the horizon. From above a whole creature can read like a decal. Let only part of the body cross the screen, make its wake disturb several lamp pools, and leave stable silhouettes at safe perches.",
+        "improvements": [
+          {
+            "change": "Stage the first visible wake shortly after entry and dim two named lamps as it passes.",
+            "why": "Friends see the same impossible scale before moving on.",
+            "reference": "Darkwood",
+            "effort": "S",
+            "engine": "R13 vast and sea-bed lights; existing beast pass; new entry cue"
+          },
+          {
+            "change": "Rework one short optional carpet gap into a wait-or-dash crossing, with a floor wake before a shove to the previous lamp.",
+            "why": "The sighting changes a decision, with a quick retry.",
+            "reference": "Hades",
+            "effort": "M",
+            "engine": "R15 flows, lights and switches; new timed sweep telegraph"
+          },
+          {
+            "change": "Let the shore player show the next safe lamp from a raised perch and give a handoff at the far end.",
+            "why": "Someone can save the runner through a call and still move with the team.",
+            "reference": "Lethal Company",
+            "effort": "M",
+            "engine": "R15 flagged lamp and hold; new fixed shore signal"
+          }
+        ]
+      },
+      "aiHook": "A stranded surveyor at the carpet edge marks the beast's wake and requests an escort. One friend can watch from the mat while another crosses, or the whole crew waits for a clean pass."
+    },
+    {
+      "id": "l37",
+      "label": "Level 37",
+      "title": "Level 37 · Sublimity",
+      "status": "built",
+      "position": [
+        4,
+        1
+      ],
+      "summary": "Four hand-made rooms connect 0, 7 and the generated pools from the Warm Room. gen37.js places spirals, three lanes and a dark tube at 0,1, the Lazy River at 1,0, drained pool at -1,0 and High Board at 0,-1. The first Frog is seed-dependent and typically one more room out.",
+      "beats": [
+        {
+          "time": "0–0.5",
+          "title": "Find the passage",
+          "detail": "Follow the Warm Room tunnel to the generated pools."
+        },
+        {
+          "time": "0.5–2",
+          "title": "Race the tubes",
+          "detail": "Pick a lane or switch on the dark tube's landing lights for 40 seconds."
+        },
+        {
+          "time": "2–4",
+          "title": "Open the frog",
+          "detail": "Hold its mouth, ride through, return the favor from the ledge and resolve the shared chest."
+        },
+        {
+          "time": "4–6",
+          "title": "Reach the dock",
+          "detail": "Paddle against the side current as a pair or station a friend at the pump."
+        },
+        {
+          "time": "6–7",
+          "title": "Drift",
+          "detail": "Take a ring, explore another pool, or trace back to 0 or 7."
+        }
+      ],
+      "coop": "Relay trust and chicken-shaped split loot at the frog. Dock coordination uses paired paddling or a pump holder.",
+      "entities": "None in the hostile spawn table. Frog is a ride prop.",
+      "recovery": "Closed mouth sends the rider down the shut branch. Missed dock runs rejoin the loop. Solo grace supports the held pieces. The dock is a room reward.",
+      "score": [
+        "D",
+        "S",
+        "E",
+        "C",
+        "R",
+        "T"
+      ],
+      "mechanics": [
+        "ride",
+        "fork",
+        "hold",
+        "split",
+        "flow",
+        "raft",
+        "timer"
+      ],
+      "references": [
+        "Paddle Paddle Paddle",
+        "Lovers in a Dangerous Spacetime",
+        "Chained Together"
+      ],
+      "sources": [
+        {
+          "label": "Wikidot",
+          "url": "https://backrooms-wiki.wikidot.com/level-37"
+        },
+        {
+          "label": "Fandom",
+          "url": "https://backrooms.fandom.com/wiki/Level_37"
+        }
+      ],
+      "critique": {
+        "pace": "Right on the activity tour",
+        "complexity": "Good dependency at frog and raft",
+        "priority": "Medium",
+        "beats": [
+          {
+            "title": "Find the passage",
+            "min": 0.5,
+            "max": 1
+          },
+          {
+            "title": "Race the tubes",
+            "min": 1,
+            "max": 2
+          },
+          {
+            "title": "Open the frog",
+            "min": 1.5,
+            "max": 3
+          },
+          {
+            "title": "Reach the dock",
+            "min": 1.5,
+            "max": 3
+          },
+          {
+            "title": "Drift",
+            "min": 0.5,
+            "max": 1
+          }
+        ],
+        "total": [
+          5,
+          10
+        ],
+        "verdict": "Warm Room tour, including extra doors to a seed-dependent frog and travel back to the river. Direct transit through the authored pools can be under two minutes. Slide racing raises energy, the frog and dock resolve it, and drifting is a good release. Repeated loops after a missed dock or a player stranded on the pump bank are the likely dead time. Docking is a reward, independent of any exit.",
+        "isometric": "From above you can compare lanes and see the whole raft, which helps coordination. Depth, the dock's slip and the tube exit can collapse into overlapping tiles. Draw motion on the water plane and show who is paddling on each side.",
+        "improvements": [
+          {
+            "change": "Mark the dock cut and current direction at the river entrance and carry the same markings through the bend.",
+            "why": "Crews deliberately attempt the cut on their first lap.",
+            "reference": "Paddle Paddle Paddle",
+            "effort": "S",
+            "engine": "R15 flows and rafts; new bank arrows"
+          },
+          {
+            "change": "Give the pump holder a dock occupancy cue and put a short boarding eddy beside their bank.",
+            "why": "A useful shore role can rejoin the group promptly.",
+            "reference": "Lovers in a Dangerous Spacetime",
+            "effort": "M",
+            "engine": "R15 pump and seats; new pump-state and paddle-side cues"
+          },
+          {
+            "change": "Paint the frog's open and shut landings on the tower and put a lever icon beside the upper return path.",
+            "why": "A missed mouth becomes a funny branch the crew can immediately correct.",
+            "reference": "It Takes Two",
+            "effort": "S",
+            "engine": "R15 fork, hold and split; dressing"
+          }
+        ]
+      },
+      "aiHook": "A pool attendant taps out the Lazy River's stop window at the rail. Friends choose who calls the window and who leaves the control to fetch the raft."
+    },
+    {
+      "id": "grass",
+      "label": "Grassrooms",
+      "title": "Grassrooms · The house and doors",
+      "status": "built",
+      "position": [
+        2,
+        2
+      ],
+      "summary": "grass-house returns through a dark window to 4. grass-doors has freestanding frames, including dusk to the sand dunes. The Hub can open to the house after discovery.",
+      "beats": [
+        {
+          "time": "0–0.5",
+          "title": "Step into daylight",
+          "detail": "Arrive from the office and orient by the house."
+        },
+        {
+          "time": "0.5–1.5",
+          "title": "Read the frames",
+          "detail": "Compare the lawn's doorways and recognize the dusk route."
+        },
+        {
+          "time": "1.5–2",
+          "title": "Pick a sky",
+          "detail": "Step through to the dunes or return to the office."
+        }
+      ],
+      "coop": "Shared discovery during a breather. Everybody can use the same doorway.",
+      "entities": "None.",
+      "recovery": "Return through the office window or the dunes' morning frame.",
+      "score": [
+        "R",
+        "T"
+      ],
+      "mechanics": [
+        "nav"
+      ],
+      "references": [
+        "We Were Here",
+        "Divinity: Original Sin 2"
+      ],
+      "sources": [
+        {
+          "label": "Project credits",
+          "url": "../../CREDITS.md"
+        }
+      ],
+      "critique": {
+        "pace": "Right as a break",
+        "complexity": "Simple by design",
+        "priority": "Low",
+        "beats": [
+          {
+            "title": "Step into daylight",
+            "min": 0.3,
+            "max": 0.6
+          },
+          {
+            "title": "Read the frames",
+            "min": 0.4,
+            "max": 1
+          },
+          {
+            "title": "Pick a sky",
+            "min": 0.2,
+            "max": 0.4
+          }
+        ],
+        "total": [
+          0.9,
+          2
+        ],
+        "verdict": "Office to dunes baseline. Daylight is the release from the moment of entry. Reading inert frames and walking between the house and lawn is most of the visit. The dusk frame is easy once spotted. The photo and the two strange frames can yield a story even when the group walks through separately.",
+        "isometric": "First-person frames hide their vistas until you face them. Isometric makes comparison easy but shrinks the views. Cast different sky patches on the lawn and use a synchronized near-field reaction in the uncanny frame.",
+        "improvements": [
+          {
+            "change": "Give dusk a broad warm floor patch and the two inert frames distinct small patches.",
+            "why": "Friends choose their route at a glance and can linger at the oddities.",
+            "reference": "Death’s Door",
+            "effort": "S",
+            "engine": "R13 light and window art"
+          },
+          {
+            "change": "Place the letterbox on the path to the lawn and echo its photo composition in one frame.",
+            "why": "A friend who stops to inspect it has a clue worth sharing.",
+            "reference": "Divinity: Original Sin 2",
+            "effort": "S",
+            "engine": "R12 photo loot and flavor props"
+          },
+          {
+            "change": "Try an optional house-to-lawn symbol alignment that opens an alternate view while dusk remains immediately usable.",
+            "why": "Curious groups get a quick call-and-response without holding the whole group.",
+            "reference": "We Were Here",
+            "effort": "M",
+            "engine": "R15 flags; new clue overlay"
+          }
+        ]
+      },
+      "aiHook": "A note from a lost researcher at the house marks the dusk frame and names a rendezvous. The group can use it to plan a split without adding a voice to the quiet stretch."
+    },
+    {
+      "id": "sand",
+      "label": "Sandrooms",
+      "title": "Sandrooms · Rooms and dunes",
+      "status": "built",
+      "position": [
+        3,
+        0
+      ],
+      "summary": "sand-rooms links the pink door to 2 and the outside dunes. sand-dunes links the grassrooms through a morning doorway. The Hub opens to the rooms after discovery.",
+      "beats": [
+        {
+          "time": "0–0.5",
+          "title": "Choose the threshold",
+          "detail": "Enter through the pink lock or the grassrooms' dusk frame."
+        },
+        {
+          "time": "0.5–1.5",
+          "title": "Find the sunlit route",
+          "detail": "Move between the enclosed rooms and open dunes."
+        },
+        {
+          "time": "1.5–2",
+          "title": "Take the morning door",
+          "detail": "Close the loop through grass or head back to the utility halls."
+        }
+      ],
+      "coop": "Route planning. The pink key can give one friend a task.",
+      "entities": "None.",
+      "recovery": "Missing the pink key blocks that approach. Get it from Level 1's store or come through grassrooms.",
+      "score": [
+        "S",
+        "R",
+        "T"
+      ],
+      "mechanics": [
+        "nav"
+      ],
+      "references": [
+        "PEAK",
+        "Unrailed!"
+      ],
+      "sources": [
+        {
+          "label": "Project credits",
+          "url": "../../CREDITS.md"
+        }
+      ],
+      "critique": {
+        "pace": "Too short for a destination",
+        "complexity": "Too simple",
+        "priority": "High",
+        "beats": [
+          {
+            "title": "Choose the threshold",
+            "min": 0.2,
+            "max": 0.5
+          },
+          {
+            "title": "Find the sunlit route",
+            "min": 0.4,
+            "max": 1
+          },
+          {
+            "title": "Take the morning door",
+            "min": 0.2,
+            "max": 0.5
+          }
+        ],
+        "total": [
+          0.8,
+          2
+        ],
+        "verdict": "Through route with the pink key or the grass entry. Fetching the key is Level 1 time. The indoor-to-outdoor reveal arrives quickly, then the leg mostly walks to the morning frame or back to pipes. The pink lock creates a reason to revisit, but the carrier's job ends at the door.",
+        "isometric": "A first-person ridge hides the far slope and sells distance. Here two slopes can blend into one orange surface. Anchor depth with ridge shadows and sand streaks that move across the actual crossing lane.",
+        "improvements": [
+          {
+            "change": "Rework one dune span into two gust crossings with a crest lookout and a wide sheltered ramp.",
+            "why": "The lookout's timing call changes how a friend moves, while a failed jump becomes a quick slide back.",
+            "reference": "PEAK",
+            "effort": "M",
+            "engine": "R15 ramps, flows and hold; new repeating gust cue"
+          },
+          {
+            "change": "Show a moving stripe across the gust lane before the push and mark the reset landing.",
+            "why": "Players can predict a gust with sound off.",
+            "reference": "Hades",
+            "effort": "S",
+            "engine": "R15 hazard lane art; new directional sand animation"
+          },
+          {
+            "change": "Repeat the pink key's stamp in the store note and on the pipe-side doorway.",
+            "why": "Discovering a key helps the crew plan a real loop.",
+            "reference": "Unrailed!",
+            "effort": "S",
+            "engine": "R12 lock and item use; new matching emblems"
+          }
+        ]
+      },
+      "aiHook": "A lost surveyor at the morning frame offers a route marker if shown the crew's chalk sign. Friends decide who checks the next dune while someone keeps the frame in sight."
+    },
+    {
+      "id": "base",
+      "label": "Base Alpha",
+      "title": "Base Alpha · Session outpost",
+      "status": "built",
+      "position": [
+        0,
+        0
+      ],
+      "summary": "Session spawn l1-outpost has bunks, supplies, terminal dressing and six track-timed glint bulbs. Store door returns to Level 1. The expedition shutter goes one way to 0. Terminal selection is planned. The working wardrobe cycles earned outfit pieces.",
+      "beats": [
+        {
+          "time": "0–0.5",
+          "title": "Assemble",
+          "detail": "Recognize friends and the expedition shutter."
+        },
+        {
+          "time": "0.5–1",
+          "title": "Check the kit",
+          "detail": "Check the supply shelves and cycle outfit pieces at the working wardrobe."
+        },
+        {
+          "time": "1–2",
+          "title": "Set off",
+          "detail": "Open the expedition door, or go through the store to Levels 1 and the Hub."
+        }
+      ],
+      "coop": "Gathering and a shared departure decision. There is no ready gate.",
+      "entities": "No scripted encounter in the outpost.",
+      "recovery": "A friend who starts early can be followed. The mapped return is through the store.",
+      "score": [
+        "G",
+        "R",
+        "T"
+      ],
+      "mechanics": [
+        "nav"
+      ],
+      "references": [
+        "Phasmophobia",
+        "Deep Rock Galactic"
+      ],
+      "sources": [
+        {
+          "label": "Wikidot Base Alpha",
+          "url": "https://backrooms-wiki.wikidot.com/base-alpha"
+        },
+        {
+          "label": "M.E.G.",
+          "url": "https://backrooms-wiki.wikidot.com/the-m-e-g"
+        },
+        {
+          "label": "Fandom",
+          "url": "https://backrooms.fandom.com/wiki/Base_Alpha"
+        }
+      ],
+      "critique": {
+        "pace": "Right for departure",
+        "complexity": "Simple with avoidable idle",
+        "priority": "Medium",
+        "beats": [
+          {
+            "title": "Assemble",
+            "min": 0.3,
+            "max": 0.6
+          },
+          {
+            "title": "Check the kit",
+            "min": 0.4,
+            "max": 1
+          },
+          {
+            "title": "Set off",
+            "min": 0.2,
+            "max": 0.5
+          }
+        ],
+        "total": [
+          0.9,
+          2.1
+        ],
+        "verdict": "Includes supplies and a glance at the working wardrobe, excludes lobby setup. The Level 0 shutter and store exit can split the crew before the ready discussion. The terminal's fixed log gives flavor. The short rise should be a group decision and the first shared threshold should be the payoff.",
+        "isometric": "A first-person lobby can gather around a screen in view. Here the monitor text is tiny. Put status above the prop and let the departure floor show who is staging without covering the lockers.",
+        "improvements": [
+          {
+            "change": "Put the Level 0 destination, party count prompt and store return clue at the expedition doorway.",
+            "why": "Friends know where to gather and how to come back.",
+            "reference": "Deep Rock Galactic",
+            "effort": "S",
+            "engine": "R16 room and route flags; existing terminal text"
+          },
+          {
+            "change": "Let the terminal nominate one route and show ready ticks over the shutter. Allow an explicit start once the crew has chosen.",
+            "why": "Starting together becomes a deliberate moment and waiting players see what is pending.",
+            "reference": "Phasmophobia",
+            "effort": "M",
+            "engine": "R16 travel; new synced ready and route selection"
+          },
+          {
+            "change": "On return, point to the locker only when an outfit was earned and show which action earned it.",
+            "why": "Friends can recognize and wear the trip's payoff immediately.",
+            "reference": "Deep Rock Galactic",
+            "effort": "S",
+            "engine": "R17 wardrobe; new small unlock prompt"
+          }
+        ]
+      },
+      "aiHook": "A dispatch researcher reads back the proposed destination and the return rendezvous. The crew can wait for the player still sorting supplies or mark them a route to catch up."
+    },
+    {
+      "id": "hub",
+      "label": "The Hub",
+      "title": "The Hub · The Road",
+      "status": "built",
+      "position": [
+        0,
+        1
+      ],
+      "summary": "hub-road holds nine doors, each opening one way to a discovered level. The store stairwell goes both ways. case-inside adds a gated ingress after the Hub is found, and the suitcase returns to its placement when you use its ordinary exit. Headquarters wings are roadmap.",
+      "beats": [
+        {
+          "time": "0–0.5",
+          "title": "Find the road",
+          "detail": "Descend the store stairs or arrive by the suitcase."
+        },
+        {
+          "time": "0.5–1.5",
+          "title": "Read lit doors",
+          "detail": "Compare locked cold doors with the ones the group has discovered."
+        },
+        {
+          "time": "1.5–2",
+          "title": "Choose the next trip",
+          "detail": "Step through a lit door together or return to the store."
+        }
+      ],
+      "coop": "Shared session discovery and a coordination point. A friend's discovery benefits the group.",
+      "entities": "None.",
+      "recovery": "A cold locked door needs outside discovery. Return to the store and investigate an existing lead.",
+      "score": [
+        "G",
+        "S",
+        "R",
+        "T"
+      ],
+      "mechanics": [
+        "nav"
+      ],
+      "references": [
+        "Deep Rock Galactic",
+        "Hades"
+      ],
+      "sources": [
+        {
+          "label": "Fandom",
+          "url": "https://backrooms.fandom.com/wiki/The_Hub"
+        }
+      ],
+      "critique": {
+        "pace": "Too long for a transfer across the road",
+        "complexity": "Simple with excess walking",
+        "priority": "Medium",
+        "beats": [
+          {
+            "title": "Find the road",
+            "min": 0.2,
+            "max": 0.5
+          },
+          {
+            "title": "Read lit doors",
+            "min": 0.5,
+            "max": 1.3
+          },
+          {
+            "title": "Choose the next trip",
+            "min": 0.2,
+            "max": 0.5
+          }
+        ],
+        "total": [
+          0.9,
+          2.3
+        ],
+        "verdict": "Includes finding a destination across a 50-tile road. The stair and suitcase arrive at opposite ends. Lit doors explain availability, but a new crew may walk the line or wait for a friend who used a one-way door. Choosing a destination is the payoff, with little escalation needed.",
+        "isometric": "A first-person corridor can sell scale and keep signs near eye level. Isometric shows a strip at a time, and similarly shaped doors can be hard to call out. Repeat door emblems in a compact directory with left and right orientation.",
+        "improvements": [
+          {
+            "change": "Put the same lit-door directory at both arrivals, using icons repeated on the door lintels.",
+            "why": "The group can pick and call a destination before walking.",
+            "reference": "Hades",
+            "effort": "S",
+            "engine": "R16 discovery flags; new door emblems and directory"
+          },
+          {
+            "change": "Let a friend nominate one discovered door and show its icon to the group without opening it remotely.",
+            "why": "Late arrivals can follow the same plan and one-way departures are deliberate.",
+            "reference": "Deep Rock Galactic",
+            "effort": "M",
+            "engine": "R16 route flags; new shared nomination"
+          },
+          {
+            "change": "Paint the store-stair symbol at regular pavement intervals and add a gathering line beside it.",
+            "why": "A rendezvous has a landmark everybody can describe.",
+            "reference": "Lethal Company",
+            "effort": "S",
+            "engine": "R16 store link; room decals"
+          }
+        ]
+      },
+      "aiHook": "A staffed M.E.G. desk in the planned headquarters wing offers directions only to routes the crew has found. Agree on a rendezvous before taking a one-way door."
+    },
+    {
+      "id": "l9",
+      "label": "Level 9",
+      "title": "Level 9 · The Suburbs",
+      "status": "proposed",
+      "position": [
+        2,
+        3
+      ],
+      "summary": "No rooms. Propose an adapted grassrooms gate in an unlit porch and a return through the same porch. Three houses and one street suffice.",
+      "beats": [
+        {
+          "time": "0–0.5",
+          "title": "Read the porch lights",
+          "detail": "See a lit back gate behind the street and recognize the fog warning."
+        },
+        {
+          "time": "0.5–2",
+          "title": "Test a sprint",
+          "detail": "Guide one runner across the near lane while everyone can see its refuge."
+        },
+        {
+          "time": "2–4",
+          "title": "Choose a crossing",
+          "detail": "Pair a front-window lookout and light operator with two runners. Pick the two-hop yard route or a full-block dash."
+        },
+        {
+          "time": "4–5",
+          "title": "Open the gate",
+          "detail": "Run the last pair through before the fog reaches the porch, then return to daylight."
+        }
+      ],
+      "coop": "Asymmetric information plus a stag hunt. Everyone can take safer porch hops, or commit to one coordinated dash for a shortcut.",
+      "entities": "Use one Smiler in authored street shadows for v1. Leave the Mangled as a future entity.",
+      "recovery": "A caught runner falls back to the last porch with one carried supply dropped. Yard route stays open. Solo runs use timed lamps and the yard.",
+      "score": [
+        "G",
+        "D",
+        "S",
+        "E",
+        "C",
+        "R",
+        "T"
+      ],
+      "mechanics": [
+        "light",
+        "sound",
+        "timer"
+      ],
+      "references": [
+        "Project Zomboid",
+        "Monaco",
+        "Don't Starve Together"
+      ],
+      "sources": [
+        {
+          "label": "Wikidot",
+          "url": "https://backrooms-wiki.wikidot.com/level-9"
+        }
+      ],
+      "critique": {
+        "pace": "Right if retries are local",
+        "complexity": "Enough dependency",
+        "priority": "Medium",
+        "beats": [
+          {
+            "title": "Read the porch lights",
+            "min": 0.4,
+            "max": 0.8
+          },
+          {
+            "title": "Test a sprint",
+            "min": 0.8,
+            "max": 1.5
+          },
+          {
+            "title": "Choose a crossing",
+            "min": 1.3,
+            "max": 2.5
+          },
+          {
+            "title": "Open the gate",
+            "min": 0.6,
+            "max": 1.2
+          }
+        ],
+        "total": [
+          3.1,
+          6
+        ],
+        "verdict": "Projected. The first porch shows the goal, the sprint teaches timing, the full dash climaxes and daylight releases. If yard hops are equally quick, the lookout is expendable. Four can share roles, but two need a portable or timed lamp, and waiting out fog can feel like standing still.",
+        "isometric": "First-person hedges conceal the next refuge. Overhead cutaways may expose a chaser too soon or hide the runner behind roof art. Cut foreground walls for friends, keep threat visibility tied to LOS, and show a porch silhouette and an off-screen pursuit cue.",
+        "improvements": [
+          {
+            "change": "Prototype one sight-blocking hedge, two refuge doors and a visible lamp countdown.",
+            "why": "The lookout can call a safe sprint before the runner sees the far lane.",
+            "reference": "Project Zomboid",
+            "effort": "M",
+            "engine": "R13 LOS, R15 timed light and R14 Smiler; new roof-fade polish"
+          },
+          {
+            "change": "Mark the leading fog edge and let porch hiders watch its departure through a slit.",
+            "why": "Hiding has an observable end and players can plan their next move.",
+            "reference": "Darkwood",
+            "effort": "S",
+            "engine": "R13 sight; new fog edge and floor cue"
+          },
+          {
+            "change": "Let the last runner trigger the far lamp for the previous lookout and reset caught runners at their last occupied porch.",
+            "why": "Everyone gets a sprint and a retry takes seconds.",
+            "reference": "Monaco",
+            "effort": "M",
+            "engine": "R15 timed flags; new porch checkpoint return"
+          }
+        ]
+      },
+      "aiHook": "An answering neighbor calls from a dark porch and repeats a bounded lure. Friends check the address and porch light from the street before choosing which house to approach."
+    },
+    {
+      "id": "l11",
+      "label": "Level 11",
+      "title": "Level 11 · The City That Never Sleeps",
+      "status": "proposed",
+      "position": [
+        1,
+        3
+      ],
+      "summary": "Roadmap mention only. Propose a service stair from Level 4 and a round trip through the market plaza.",
+      "beats": [
+        {
+          "time": "0–0.5",
+          "title": "Read the departure board",
+          "detail": "See the dead freight shutter and power requirements."
+        },
+        {
+          "time": "0.5–2",
+          "title": "Move a trial parcel",
+          "detail": "Learn loading and receiving with a short open crossing."
+        },
+        {
+          "time": "2–4",
+          "title": "Route the delivery",
+          "detail": "Dispatcher reads the next gate schedule, runner calls the corner, and two friends move the awkward relay through."
+        },
+        {
+          "time": "4–5",
+          "title": "Power the plaza",
+          "detail": "Seat the relay before the shutter drops. Light the plaza and open the return stair."
+        }
+      ],
+      "coop": "Shared fate and station coordination. Heavy relay is faster with two carriers, while solo can install two smaller modules via the lane.",
+      "entities": "No combat encounter. Moving freight doors create the pressure.",
+      "recovery": "A missed shutter returns the relay to an adjacent bay. A manual lane stays open.",
+      "score": [
+        "G",
+        "D",
+        "S",
+        "E",
+        "C",
+        "R",
+        "T"
+      ],
+      "mechanics": [
+        "info",
+        "timer"
+      ],
+      "references": [
+        "R.E.P.O.",
+        "Overcooked",
+        "Unrailed!",
+        "Spaceteam"
+      ],
+      "sources": [
+        {
+          "label": "Wikidot",
+          "url": "https://backrooms-wiki.wikidot.com/level-11"
+        }
+      ],
+      "critique": {
+        "pace": "Right if one delivery resolves it",
+        "complexity": "Enough dependency at full crew",
+        "priority": "Medium",
+        "beats": [
+          {
+            "title": "Read the departure board",
+            "min": 0.4,
+            "max": 0.8
+          },
+          {
+            "title": "Move a trial parcel",
+            "min": 0.7,
+            "max": 1.3
+          },
+          {
+            "title": "Route the delivery",
+            "min": 1.5,
+            "max": 2.5
+          },
+          {
+            "title": "Power the plaza",
+            "min": 0.5,
+            "max": 1
+          }
+        ],
+        "total": [
+          3.1,
+          5.6
+        ],
+        "verdict": "Projected. Board then trial parcel give a fast goal and teach the rise. The shutter is the climax and the lit plaza is release. A dispatcher can idle after reading the schedule, and two players may default to repeated solo-module errands if the team carry needs a third station.",
+        "isometric": "In first person a big parcel blocks vision. Isometric reveals the next corner, so pressure should come from alignment and gate timing. Show both carriers' intentions on the floor and keep the dispatcher stations in one camera-width prototype.",
+        "improvements": [
+          {
+            "change": "Use square docking spots and a rotate call at one corner, with the schedule visible from the carry lane for duos.",
+            "why": "Both carriers make a short coordinated move and the dispatcher has a real call.",
+            "reference": "Overcooked",
+            "effort": "M",
+            "engine": "R12 items and R15 gated flags; new two-person constrained crate control"
+          },
+          {
+            "change": "Show the next gate phase on the floor and place a parking spot beside it.",
+            "why": "A crew can set down the relay and choose another attempt without losing the whole run.",
+            "reference": "Unrailed!",
+            "effort": "S",
+            "engine": "R15 timed flags; new gate-phase prop art"
+          },
+          {
+            "change": "Power the plaza on the first heavy relay or second small module and open the exit immediately.",
+            "why": "The manual path stays viable and the team route saves an obvious trip.",
+            "reference": "R.E.P.O.",
+            "effort": "M",
+            "engine": "R12 items; new shared placement and one-time completion"
+          }
+        ]
+      },
+      "aiHook": "A market trader offers a marked shortcut in exchange for a spare battery at a shown price. Someone can scout the service stair while the others decide whether to save the charge."
+    },
+    {
+      "id": "l18",
+      "label": "Level 18",
+      "title": "Level 18 · Memories",
+      "status": "proposed",
+      "position": [
+        1,
+        2
+      ],
+      "summary": "No rooms. Propose a toy door off the grass house and a Dino-guided return to grass. Use invented memories for all clue overlays.",
+      "beats": [
+        {
+          "time": "0–0.5",
+          "title": "Compare the same shelf",
+          "detail": "Everyone sees different toys above the same four buttons. Dino points toward the exit playhouse."
+        },
+        {
+          "time": "0.5–2",
+          "title": "Try a match",
+          "detail": "Send symbol pings to complete a two-symbol trial."
+        },
+        {
+          "time": "2–4",
+          "title": "Commit a sequence",
+          "detail": "Two clue holders and two button operators reconcile conflicting order marks. Spend a hint to avoid a wrong sequence or reserve it for the finale."
+        },
+        {
+          "time": "4–5",
+          "title": "Follow the guide",
+          "detail": "Solve the last shared sequence to open the playhouse, then return to the lawn."
+        }
+      ],
+      "coop": "Private information plus independent controls. Solo can inspect both perspectives in sequence.",
+      "entities": "Plush Dino as a non-hostile hint prop.",
+      "recovery": "A wrong order clears the last two inputs and reveals one confirmed match. Entry door stays available.",
+      "score": [
+        "G",
+        "D",
+        "S",
+        "E",
+        "C",
+        "R",
+        "T"
+      ],
+      "mechanics": [
+        "info"
+      ],
+      "references": [
+        "We Were Here",
+        "Keep Talking and Nobody Explodes",
+        "It Takes Two"
+      ],
+      "sources": [
+        {
+          "label": "Wikidot",
+          "url": "https://backrooms-wiki.wikidot.com/level-18"
+        }
+      ],
+      "critique": {
+        "pace": "Right with two puzzles",
+        "complexity": "Risk of one player directing everyone",
+        "priority": "Medium",
+        "beats": [
+          {
+            "title": "Compare the same shelf",
+            "min": 0.4,
+            "max": 0.7
+          },
+          {
+            "title": "Try a match",
+            "min": 0.7,
+            "max": 1.3
+          },
+          {
+            "title": "Commit a sequence",
+            "min": 1.3,
+            "max": 2.5
+          },
+          {
+            "title": "Follow the guide",
+            "min": 0.6,
+            "max": 1.2
+          }
+        ],
+        "total": [
+          3,
+          5.7
+        ],
+        "verdict": "Projected. Different shelves give the first clue, the match teaches the rule and the playhouse is the payoff. A second full sequence at the exit could repeat the climax. One caller could dictate every button after hearing both clues, leaving others standing at stations.",
+        "isometric": "An overhead shared view makes the same geometry obvious, while first-person players might naturally disagree about what they saw. Keep collision stable and personalize only clue art. Give each physical station an outline and visible player intent without leaking its private clue.",
+        "improvements": [
+          {
+            "change": "Put different symbols above identical shelves, and require each observer to confirm one choice simultaneously.",
+            "why": "Nobody can solve the whole room by giving orders.",
+            "reference": "We Were Here",
+            "effort": "M",
+            "engine": "R15 flags; new per-player clue overlay and symbol pings"
+          },
+          {
+            "change": "Let Dino confirm one exact slot after a wrong input and release the final door on the solved sequence.",
+            "why": "Failures give information and the finish feels like a payoff.",
+            "reference": "Keep Talking and Nobody Explodes",
+            "effort": "S",
+            "engine": "R12 inspect props; new indexed undo feedback"
+          },
+          {
+            "change": "Make the second sequence swap the clue holders with operators, combining roles for two players.",
+            "why": "Both friends get to see the memory trick from each side.",
+            "reference": "It Takes Two",
+            "effort": "M",
+            "engine": "R15 timed gates; new role reassignment"
+          }
+        ]
+      },
+      "aiHook": "Dino points to one invented memory prop and asks another player to match it. Friends compare what each can see before picking a door, with a matching picture for solo play."
+    },
+    {
+      "id": "l22",
+      "label": "Level 22",
+      "title": "Level 22 · Ruins Left Behind",
+      "status": "proposed",
+      "position": [
+        0,
+        3
+      ],
+      "summary": "No rooms. Propose a damaged shutter off the Level 1 bay. The reinforced freight exit and a slower return ramp lead back to Level 1.",
+      "beats": [
+        {
+          "time": "0–0.5",
+          "title": "See the weak deck",
+          "detail": "Spot the two load plates beside the marked freight exit."
+        },
+        {
+          "time": "0.5–2",
+          "title": "Brace and cross",
+          "detail": "Load-test a small span with a back route visible."
+        },
+        {
+          "time": "2–4",
+          "title": "Choose the load",
+          "detail": "Send a pair down with the heavy brace, or take light loads by the longer ramp. Upper pair times two relays."
+        },
+        {
+          "time": "4–5",
+          "title": "Clear the last span",
+          "detail": "Catch the far lever before the brace times out. Everyone regroups at the shutter."
+        }
+      ],
+      "coop": "Stag hunt with timing. Coordinated heavy brace wins the direct route. Solo takes the stable ramp and timed winch.",
+      "entities": "None. Dust and audible cracks signal danger.",
+      "recovery": "Failed span diverts the rider down a low landing ramp, with an immediate path back. Preserve doors and carried progression items.",
+      "score": [
+        "G",
+        "D",
+        "S",
+        "E",
+        "C",
+        "R",
+        "T"
+      ],
+      "mechanics": [
+        "hold",
+        "fork"
+      ],
+      "references": [
+        "PEAK",
+        "Chained Together",
+        "It Takes Two"
+      ],
+      "sources": [
+        {
+          "label": "Wikidot",
+          "url": "https://backrooms-wiki.wikidot.com/level-22"
+        }
+      ],
+      "critique": {
+        "pace": "Right with fast landings",
+        "complexity": "Enough dependency on the shortcut",
+        "priority": "Medium",
+        "beats": [
+          {
+            "title": "See the weak deck",
+            "min": 0.4,
+            "max": 0.8
+          },
+          {
+            "title": "Brace and cross",
+            "min": 0.8,
+            "max": 1.5
+          },
+          {
+            "title": "Choose the load",
+            "min": 1.3,
+            "max": 2.5
+          },
+          {
+            "title": "Clear the last span",
+            "min": 0.5,
+            "max": 1
+          }
+        ],
+        "total": [
+          3,
+          5.8
+        ],
+        "verdict": "Projected. Freight plates cue a goal, one practice span teaches the rule and the timed final catch is the climax. The stable ramp can become empty walking. Two top-side relays may make a duo alternate standing while the same friend carries the brace.",
+        "isometric": "A first-person drop conveys depth; isometric can make a landing look walkable from the wrong floor. Distinguish elevations by cast shadows and cutaway, and project an explicit landing mark on the lower deck.",
+        "improvements": [
+          {
+            "change": "Build one practice span over a low, visible landing and let the lower rider secure a relay for the upper player.",
+            "why": "The group learns the fall and gets a reciprocal rescue.",
+            "reference": "PEAK",
+            "effort": "M",
+            "engine": "R15 ramps, ride forks and hold; new landing decals"
+          },
+          {
+            "change": "Show deck stress in three steps and echo a crack with a floor fracture.",
+            "why": "Calls have reliable timing with or without audio.",
+            "reference": "It Takes Two",
+            "effort": "S",
+            "engine": "R15 timed flags; new load plate and crack cues"
+          },
+          {
+            "change": "Place one useful shortcut switch along the stable ramp that helps the braced route from below.",
+            "why": "A cautious teammate still gets to affect the climax.",
+            "reference": "Chained Together",
+            "effort": "M",
+            "engine": "R15 ramp, ride and gate; new paired brace state"
+          }
+        ]
+      },
+      "aiHook": "A stranded freight researcher offers to call the shutter's safe window. The crew can sacrifice a salvage trip to escort them or use the slower return ramp."
+    },
+    {
+      "id": "l48",
+      "label": "Level 48",
+      "title": "Level 48 · The Sunset Beach",
+      "status": "proposed",
+      "position": [
+        4,
+        3
+      ],
+      "summary": "No rooms. Propose a side channel off 37's river and a ferry landing back into 37.",
+      "beats": [
+        {
+          "time": "0–0.5",
+          "title": "Pick a landing",
+          "detail": "The dock sign shows two marked channels and a lighthouse relay."
+        },
+        {
+          "time": "0.5–2",
+          "title": "Learn the oars",
+          "detail": "Take a calm slalom, swap sides and test a shore signal."
+        },
+        {
+          "time": "2–4",
+          "title": "Run the channel",
+          "detail": "Paddlers keep the bow straight. A spotter calls the breaker interval and a fourth player throws the channel switch from a shore station."
+        },
+        {
+          "time": "4–5",
+          "title": "Enter slack water",
+          "detail": "Pick sheltered or fast water in the last bend. Tie up beside the resort and return via the tiled gangway."
+        }
+      ],
+      "coop": "Shared fate with four roles. Two players combine calls and take a timed switch. Solo uses a timed pump and the sheltered channel.",
+      "entities": "Optional passive Languar on shore. Moving surf is the hazard.",
+      "recovery": "Drift into a retry eddy or walk the boardwalk back. Keep one shared craft within reach.",
+      "score": [
+        "G",
+        "D",
+        "S",
+        "E",
+        "C",
+        "R",
+        "T"
+      ],
+      "mechanics": [
+        "raft",
+        "flow"
+      ],
+      "references": [
+        "Paddle Paddle Paddle",
+        "Lovers in a Dangerous Spacetime",
+        "Overcooked"
+      ],
+      "sources": [
+        {
+          "label": "Wikidot",
+          "url": "https://backrooms-wiki.wikidot.com/level-48"
+        }
+      ],
+      "critique": {
+        "pace": "Right for one channel run",
+        "complexity": "Enough for a duo, shore roles risk idle",
+        "priority": "Medium",
+        "beats": [
+          {
+            "title": "Pick a landing",
+            "min": 0.3,
+            "max": 0.6
+          },
+          {
+            "title": "Learn the oars",
+            "min": 0.8,
+            "max": 1.4
+          },
+          {
+            "title": "Run the channel",
+            "min": 1.4,
+            "max": 2.5
+          },
+          {
+            "title": "Enter slack water",
+            "min": 0.5,
+            "max": 1.2
+          }
+        ],
+        "total": [
+          3,
+          5.7
+        ],
+        "verdict": "Projected. Dock signage, practice bend, breakers and slack water make a clear arc. The weakest beat is waiting for the raft after disembarking to throw a switch. For two players, a separate permanent shore role would take away one of the opposed paddlers.",
+        "isometric": "First-person waves hide the next crest. Overhead makes the bow angle legible, but moving foam can camouflage channels. Mark the wave front across the navigable floor and keep paddle cadence and eddy boundaries readable under the sunset.",
+        "improvements": [
+          {
+            "change": "Build the full run with one sheltered eddy and one fast breaker lane first.",
+            "why": "Players feel a meaningful steering choice without a new switch system.",
+            "reference": "Paddle Paddle Paddle",
+            "effort": "M",
+            "engine": "R15 rafts, flows and slack-water channels; new foam line"
+          },
+          {
+            "change": "Assign the third rider the breaker call and the fourth an optional onboard timed signal, with dual duty for two.",
+            "why": "Everyone stays aboard for the payoff and sees their job.",
+            "reference": "Lovers in a Dangerous Spacetime",
+            "effort": "S",
+            "engine": "R15 seats and pump; new role cue"
+          },
+          {
+            "change": "If the raft strands, put a fetch handle at the retry eddy that returns it once empty.",
+            "why": "A miss produces another attempt instead of a hike.",
+            "reference": "Overcooked",
+            "effort": "M",
+            "engine": "R15 flags and gates; new recoverable craft reset"
+          }
+        ]
+      },
+      "aiHook": "A ferry tender calls the last stable landing and offers a spare line. Friends decide whether to take the side channel for a pickup or board together and leave."
+    },
+    {
+      "id": "l188",
+      "label": "Level 188",
+      "title": "Level 188 · The Courtyard of Windows",
+      "status": "proposed",
+      "position": [
+        4,
+        0
+      ],
+      "summary": "No rooms. Propose a maintenance door off Level 5. A watched return portal leads to the hotel and an ordinary maintenance door remains an escape.",
+      "beats": [
+        {
+          "time": "0–0.5",
+          "title": "Mark the entry",
+          "detail": "Attach a visible strip to the return window."
+        },
+        {
+          "time": "0.5–2",
+          "title": "Try the watch post",
+          "detail": "Hold one passage steady while a runner crosses to the far console."
+        },
+        {
+          "time": "2–4",
+          "title": "Verify the reflection",
+          "detail": "Two observers compare mullion marks while the runner and recorder identify the genuine opening as the atrium shifts."
+        },
+        {
+          "time": "4–5",
+          "title": "Keep it open",
+          "detail": "Pass the watch between posts, walk the whole crew through, and count heads in the hotel."
+        }
+      ],
+      "coop": "Asymmetric information, relay trust and a choice between committing early and spending time on confirmation. Solo uses watch grace and recorded marks.",
+      "entities": "Passive window silhouettes and an optional Skin-Stealer after the identity system ships.",
+      "recovery": "Wrong window sends the runner to an adjacent safe corridor with a shortcut back. The return latch never depends on active pursuit.",
+      "score": [
+        "G",
+        "D",
+        "S",
+        "E",
+        "C",
+        "R",
+        "T"
+      ],
+      "mechanics": [
+        "hold",
+        "info",
+        "identity"
+      ],
+      "references": [
+        "We Were Here",
+        "Phasmophobia",
+        "Project Zomboid"
+      ],
+      "sources": [
+        {
+          "label": "Wikidot",
+          "url": "https://backrooms-wiki.wikidot.com/level-188"
+        }
+      ],
+      "critique": {
+        "pace": "Right with one reflection check",
+        "complexity": "Risk of watch duty becoming idle",
+        "priority": "Medium",
+        "beats": [
+          {
+            "title": "Mark the entry",
+            "min": 0.4,
+            "max": 0.8
+          },
+          {
+            "title": "Try the watch post",
+            "min": 0.8,
+            "max": 1.5
+          },
+          {
+            "title": "Verify the reflection",
+            "min": 1.4,
+            "max": 2.6
+          },
+          {
+            "title": "Keep it open",
+            "min": 0.5,
+            "max": 1.2
+          }
+        ],
+        "total": [
+          3.1,
+          6.1
+        ],
+        "verdict": "Projected. Marking entry starts the goal. The first watch is practice, conflicting marks raise doubt, and the final relay gives release into the hotel. Observers could stand for minutes once a runner knows the answer, and four independent viewpoints would be excessive for a duo.",
+        "isometric": "Turning away in first person hides an entire window. An isometric player may see it regardless of character intent, so use lit watch stations tied to character facing and LOS. Reinforce a slipping frame with floor movement while keeping collision predictable.",
+        "improvements": [
+          {
+            "change": "Prototype two fixed watch stations, two different mullion marks and a last-holder countdown.",
+            "why": "The runner has to trust a specific observation and the observer still gets through.",
+            "reference": "We Were Here",
+            "effort": "M",
+            "engine": "R15 hold, flags and grace; new reflection art"
+          },
+          {
+            "change": "Show a traced floor line only while a station has a valid view of its window.",
+            "why": "Players can diagnose why a frame moved without fighting the camera.",
+            "reference": "Darkwood",
+            "effort": "S",
+            "engine": "R13 cutaway and sight; new locked-in floor cue"
+          },
+          {
+            "change": "Send one bad reflection into a neighboring corridor with a quick return latch and give the watcher a new call there.",
+            "why": "A mistake creates a strange sighting the group can retell.",
+            "reference": "Project Zomboid",
+            "effort": "M",
+            "engine": "R15 flagged doors; new safe wrong-route state"
+          }
+        ]
+      },
+      "aiHook": "A porter behind the glass signals the right window while a friend holds the latch. The team decides who maintains the view and when to give up and take the ordinary door."
+    },
+    {
+      "id": "case",
+      "label": "Suitcase",
+      "title": "Suitcase · Portable refuge",
+      "status": "built",
+      "position": [
+        0,
+        2
+      ],
+      "summary": "case-inside is a deployable refuge and a conditional route into the Hub. Placement is restricted by room and danger.",
+      "beats": [
+        {
+          "time": "0–0.5",
+          "title": "Place it",
+          "detail": "Find a lit, quiet room and set the case down."
+        },
+        {
+          "time": "0.5–1",
+          "title": "Choose a way out",
+          "detail": "Unzip beside the placement point or pack up through the road door after discovering the Hub."
+        }
+      ],
+      "coop": "A physical meeting point and a route into the shared road.",
+      "entities": "None inside.",
+      "recovery": "Move away from nearby entities or leave blackout or vast rooms before placing it.",
+      "score": [
+        "G",
+        "R",
+        "T"
+      ],
+      "mechanics": [
+        "nav"
+      ],
+      "references": [
+        "Deep Rock Galactic"
+      ],
+      "sources": [
+        {
+          "label": "Room rules",
+          "url": "../../RULES.md"
+        }
+      ],
+      "critique": {
+        "pace": "Right as a refuge",
+        "complexity": "Simple by design",
+        "priority": "Low",
+        "beats": [
+          {
+            "title": "Place it",
+            "min": 0.2,
+            "max": 0.6
+          },
+          {
+            "title": "Choose a way out",
+            "min": 0.2,
+            "max": 0.5
+          }
+        ],
+        "total": [
+          0.4,
+          1.1
+        ],
+        "verdict": "Clock starts in an eligible placement room. Nearby entities, being hunted, darkness restrictions or vast rooms can force travel before placement. Inside has a quick safety release and a choice between remembered placement and a discovery-gated Hub exit. A scattered crew can spend longer arranging where to meet than using the refuge.",
+        "isometric": "First-person makes the zip feel like a small opening. From above it is a wall interaction among other fixtures. Contrast the two door silhouettes and echo the chosen destination on the floor near each.",
+        "improvements": [
+          {
+            "change": "Place a location label beside the ordinary zip and a cold road emblem beside the gated door.",
+            "why": "Friends agree whether they are returning to the same room or evacuating.",
+            "reference": "Deep Rock Galactic",
+            "effort": "S",
+            "engine": "R16 case return and Hub discovery gate; new signage"
+          },
+          {
+            "change": "Keep the denial reason on screen briefly beside the placement cursor.",
+            "why": "A player knows why the rendezvous needs to move.",
+            "reference": "Lethal Company",
+            "effort": "S",
+            "engine": "R16 placement denial text; new status glyph"
+          },
+          {
+            "change": "Let an owner share the placed case's room landmark with the group.",
+            "why": "Separated friends can agree on a meeting location and resume together.",
+            "reference": "Phasmophobia",
+            "effort": "M",
+            "engine": "R16 case placement; new shared rendezvous ping"
+          }
+        ]
+      },
+      "aiHook": "A crew-placed rendezvous note names the last agreed door and who has checked in. Friends choose to wait in refuge or take the Hub ingress. Keep the suitcase itself quiet."
+    }
+  ],
+  "edges": [
+    {
+      "to": "l0",
+      "label": "Expedition shutter, one way.",
+      "twoWay": false,
+      "status": "built",
+      "kind": "route",
+      "bend": -30,
+      "from": "base"
+    },
+    {
+      "to": "l1",
+      "label": "M.E.G. store door.",
+      "twoWay": true,
+      "status": "built",
+      "kind": "route",
+      "bend": 0,
+      "from": "base"
+    },
+    {
+      "to": "l1",
+      "label": "One-way fall in a generated carpet hall.",
+      "twoWay": false,
+      "status": "built",
+      "kind": "route",
+      "bend": 0,
+      "from": "l0"
+    },
+    {
+      "to": "l4",
+      "label": "Threshold office door.",
+      "twoWay": true,
+      "status": "built",
+      "kind": "route",
+      "bend": 0,
+      "from": "l0"
+    },
+    {
+      "to": "l37",
+      "label": "Arch Room wallpaper glitch and yellow door.",
+      "twoWay": true,
+      "status": "built",
+      "kind": "route",
+      "bend": -104,
+      "from": "l0"
+    },
+    {
+      "to": "l2",
+      "label": "Bay blue steel door.",
+      "twoWay": true,
+      "status": "built",
+      "kind": "route",
+      "bend": -24,
+      "from": "l1"
+    },
+    {
+      "to": "l2",
+      "label": "One-way hot door in an eligible generated hall.",
+      "twoWay": false,
+      "status": "built",
+      "kind": "route",
+      "bend": 0,
+      "from": "l1"
+    },
+    {
+      "to": "hub",
+      "label": "Store stairwell. Bay-side access to the store can require the shutter fuse.",
+      "twoWay": true,
+      "status": "built",
+      "kind": "route",
+      "bend": 36,
+      "from": "l1"
+    },
+    {
+      "to": "l4",
+      "label": "Utility Hall white door.",
+      "twoWay": true,
+      "status": "built",
+      "kind": "route",
+      "bend": -25,
+      "from": "l2"
+    },
+    {
+      "to": "l4",
+      "label": "Generated white doors or the Hot Spot wall, which opens for 20 seconds.",
+      "twoWay": false,
+      "status": "built",
+      "kind": "route",
+      "bend": 0,
+      "from": "l2"
+    },
+    {
+      "to": "sand",
+      "label": "Pink key from the Level 1 store gates the forward direction.",
+      "twoWay": true,
+      "status": "built",
+      "kind": "route",
+      "bend": 0,
+      "from": "l2"
+    },
+    {
+      "to": "l5",
+      "label": "Office exit to the Main Hall.",
+      "twoWay": true,
+      "status": "built",
+      "kind": "route",
+      "bend": 0,
+      "from": "l4"
+    },
+    {
+      "to": "grass",
+      "label": "Bright office window and house window.",
+      "twoWay": true,
+      "status": "built",
+      "kind": "route",
+      "bend": 0,
+      "from": "l4"
+    },
+    {
+      "to": "l7",
+      "label": "Wet hotel door and sea entry door.",
+      "twoWay": true,
+      "status": "built",
+      "kind": "route",
+      "bend": -24,
+      "from": "l5"
+    },
+    {
+      "to": "l37",
+      "label": "Tiled doorway to the Deep End and Dark Passage back.",
+      "twoWay": true,
+      "status": "built",
+      "kind": "route",
+      "bend": 0,
+      "from": "l7"
+    },
+    {
+      "to": "sand",
+      "label": "Dusk doorway to dunes and morning doorway back.",
+      "twoWay": true,
+      "status": "built",
+      "kind": "route",
+      "bend": 65,
+      "from": "grass"
+    },
+    {
+      "to": "hub",
+      "label": "Gated case door after first discovering the road. Packs the suitcase.",
+      "twoWay": false,
+      "status": "built",
+      "kind": "discovery",
+      "bend": 0,
+      "from": "case"
+    },
+    {
+      "to": "l0",
+      "label": "Road door and lamp enabled after session discovery.",
+      "twoWay": false,
+      "status": "built",
+      "kind": "discovery",
+      "bend": 14,
+      "from": "hub"
+    },
+    {
+      "to": "l1",
+      "label": "Road door and lamp enabled after session discovery.",
+      "twoWay": false,
+      "status": "built",
+      "kind": "discovery",
+      "bend": -26,
+      "from": "hub"
+    },
+    {
+      "to": "l2",
+      "label": "Road door and lamp enabled after session discovery.",
+      "twoWay": false,
+      "status": "built",
+      "kind": "discovery",
+      "bend": 14,
+      "from": "hub"
+    },
+    {
+      "to": "l4",
+      "label": "Road door and lamp enabled after session discovery.",
+      "twoWay": false,
+      "status": "built",
+      "kind": "discovery",
+      "bend": 14,
+      "from": "hub"
+    },
+    {
+      "to": "l5",
+      "label": "Road door and lamp enabled after session discovery.",
+      "twoWay": false,
+      "status": "built",
+      "kind": "discovery",
+      "bend": 14,
+      "from": "hub"
+    },
+    {
+      "to": "l7",
+      "label": "Road door and lamp enabled after session discovery.",
+      "twoWay": false,
+      "status": "built",
+      "kind": "discovery",
+      "bend": 14,
+      "from": "hub"
+    },
+    {
+      "to": "l37",
+      "label": "Road door and lamp enabled after session discovery.",
+      "twoWay": false,
+      "status": "built",
+      "kind": "discovery",
+      "bend": 14,
+      "from": "hub"
+    },
+    {
+      "to": "grass",
+      "label": "Road door and lamp enabled after session discovery.",
+      "twoWay": false,
+      "status": "built",
+      "kind": "discovery",
+      "bend": 14,
+      "from": "hub"
+    },
+    {
+      "to": "sand",
+      "label": "Road door and lamp enabled after session discovery.",
+      "twoWay": false,
+      "status": "built",
+      "kind": "discovery",
+      "bend": 14,
+      "from": "hub"
+    },
+    {
+      "to": "l6",
+      "label": "Watched office door. Last watcher gets timed grace.",
+      "twoWay": false,
+      "status": "designed",
+      "kind": "route",
+      "bend": 14,
+      "from": "l4"
+    },
+    {
+      "to": "l6",
+      "label": "Proposed Room 6 connection in Level 6 design.",
+      "twoWay": true,
+      "status": "designed",
+      "kind": "route",
+      "bend": 0,
+      "from": "l5"
+    },
+    {
+      "to": "l7",
+      "label": "Sea Stairs follow the waves.",
+      "twoWay": false,
+      "status": "designed",
+      "kind": "route",
+      "bend": 0,
+      "from": "l6"
+    },
+    {
+      "to": "hub",
+      "label": "Rare cold door in the design.",
+      "twoWay": false,
+      "status": "designed",
+      "kind": "route",
+      "bend": -34,
+      "from": "l6"
+    },
+    {
+      "to": "l6",
+      "label": "Designed discovery-gated road door.",
+      "twoWay": false,
+      "status": "designed",
+      "kind": "discovery",
+      "bend": 0,
+      "from": "hub"
+    },
+    {
+      "to": "l9",
+      "label": "Unlit porch and its return gate.",
+      "twoWay": true,
+      "status": "proposed",
+      "kind": "route",
+      "bend": 0,
+      "from": "grass"
+    },
+    {
+      "to": "l11",
+      "label": "Service stair to a market plaza and return.",
+      "twoWay": true,
+      "status": "proposed",
+      "kind": "route",
+      "bend": -26,
+      "from": "l4"
+    },
+    {
+      "to": "l18",
+      "label": "Toy door and Dino-guided return.",
+      "twoWay": true,
+      "status": "proposed",
+      "kind": "route",
+      "bend": 0,
+      "from": "grass"
+    },
+    {
+      "to": "l22",
+      "label": "Damaged bay shutter and freight exit or ramp.",
+      "twoWay": true,
+      "status": "proposed",
+      "kind": "route",
+      "bend": -24,
+      "from": "l1"
+    },
+    {
+      "to": "l48",
+      "label": "Side channel and tiled gangway back.",
+      "twoWay": true,
+      "status": "proposed",
+      "kind": "route",
+      "bend": -35,
+      "from": "l37"
+    },
+    {
+      "to": "l188",
+      "label": "Maintenance entrance and watched return portal.",
+      "twoWay": true,
+      "status": "proposed",
+      "kind": "route",
+      "bend": 0,
+      "from": "l5"
+    }
+  ],
+  "mechanics": [
+    {
+      "id": "nav",
+      "label": "Discovery & exits",
+      "description": "A found route, key or remembered door changes where the group can go.",
+      "icon": "M5 21V3h14v18 M9 21V7h10 M13 14h1"
+    },
+    {
+      "id": "hold",
+      "label": "Held controls",
+      "description": "One person maintains a flag while someone else moves.",
+      "icon": "M3 20h18 M7 20l8-12 M14 4a2 2 0 1 0 4 0a2 2 0 1 0-4 0"
+    },
+    {
+      "id": "timer",
+      "label": "Timed switches",
+      "description": "A room state changes for a measured window.",
+      "icon": "M12 8v5l3 2 M9 2h6 M12 5a8 8 0 1 0 0 16a8 8 0 1 0 0-16"
+    },
+    {
+      "id": "ride",
+      "label": "Rides & tubes",
+      "description": "Mount at a marked spot and follow a track or chute.",
+      "icon": "M3 5c4 0 4 14 11 14h7 M3 9c3 0 4 14 11 14"
+    },
+    {
+      "id": "fork",
+      "label": "Ride forks",
+      "description": "The state at a junction determines the landing.",
+      "icon": "M12 21V12L5 5 M12 12l7-7 M5 9V5h4 M15 5h4v4"
+    },
+    {
+      "id": "flow",
+      "label": "Currents",
+      "description": "A directional push moves players or craft.",
+      "icon": "M3 7h15 M15 4l3 3-3 3 M6 16h15 M18 13l3 3-3 3"
+    },
+    {
+      "id": "raft",
+      "label": "Rafts & rings",
+      "description": "Seats share control or drift with the water.",
+      "icon": "M3 14h18l-4 5H7z M13 14l4-9 M16 5l3 1"
+    },
+    {
+      "id": "split",
+      "label": "Split loot",
+      "description": "Two private picks decide whether to divide, keep or spill supplies.",
+      "icon": "M4 8l8-4 8 4v10l-8 4-8-4z M4 8l8 4 8-4 M12 12v10"
+    },
+    {
+      "id": "light",
+      "label": "Light & sight",
+      "description": "Reveal a target, safe lane or threat without exposing the whole room.",
+      "icon": "M3 12q9-11 18 0q-9 11-18 0z M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6"
+    },
+    {
+      "id": "sound",
+      "label": "Sound cues",
+      "description": "Use direction and a second cue to call the route or danger.",
+      "icon": "M3 9h4l5-4v14l-5-4H3z M16 9q4 3 0 6 M19 6q6 6 0 12"
+    },
+    {
+      "id": "identity",
+      "label": "Imitation & identity",
+      "description": "A familiar silhouette becomes a question the group can investigate.",
+      "icon": "M5 18v-5l4-3 4 3v5 M11 9v-2l4-3 4 3v5 M8 15h2 M15 9h2"
+    },
+    {
+      "id": "info",
+      "label": "Private clues",
+      "description": "Each player gets one part of a shared decision.",
+      "icon": "M3 4h18v12h-9l-5 4v-4H3z M7 8h10 M7 12h7"
+    },
+    {
+      "id": "rhythm",
+      "label": "Rhythm locks · planned",
+      "description": "Play complementary parts against a shared beat to open a route.",
+      "icon": "M9 17V5l11-2v12 M9 17a3 2 0 1 0-6 0a3 2 0 1 0 6 0 M20 15a3 2 0 1 0-6 0a3 2 0 1 0 6 0"
+    }
+  ],
+  "games": [
+    {
+      "name": "Rhythm Doctor",
+      "url": "https://store.steampowered.com/app/774181/Rhythm_Doctor/",
+      "borrow": "One shared count and a forgiving practice phrase."
+    },
+    {
+      "name": "Soundfall",
+      "url": "https://noodlecake.com/games/soundfall/",
+      "borrow": "Keep multiple players synchronized to a readable pulse."
+    },
+    {
+      "name": "Paddle Paddle Paddle",
+      "url": "https://store.steampowered.com/app/3570070/Paddle_Paddle_Paddle/",
+      "borrow": "The approach to a narrow bend makes every stroke count."
+    },
+    {
+      "name": "Lovers in a Dangerous Spacetime",
+      "url": "https://www.loversinadangerousspacetime.com/",
+      "borrow": "Hand off control stations as pressure moves."
+    },
+    {
+      "name": "Escape the Backrooms",
+      "url": "https://store.steampowered.com/app/1943950/Escape_the_Backrooms/",
+      "borrow": "Make the suited figure down the hall a question."
+    },
+    {
+      "name": "Lethal Company",
+      "url": "https://www.youtube.com/watch?v=qQFUol6k-ig",
+      "borrow": "Use silhouette recognition against the player, briefly."
+    },
+    {
+      "name": "Phasmophobia",
+      "url": "https://www.kineticgames.co.uk/phasmophobia",
+      "borrow": "Give friends complementary tools to verify a suspicion."
+    },
+    {
+      "name": "Content Warning",
+      "url": "https://landfall.se/content-warning",
+      "borrow": "Turn the last attempt to see the creature into a group decision."
+    },
+    {
+      "name": "We Were Here",
+      "url": "https://www.wewereheregames.com/games/we-were-here",
+      "borrow": "Trade precise clues between the witness and operator."
+    },
+    {
+      "name": "Keep Talking and Nobody Explodes",
+      "url": "https://keeptalkinggame.com/",
+      "borrow": "Split the manual from the control panel."
+    },
+    {
+      "name": "It Takes Two",
+      "url": "https://www.ea.com/games/it-takes-two/it-takes-two",
+      "borrow": "Give paired actions a visible effect on the other player."
+    },
+    {
+      "name": "Overcooked",
+      "url": "https://www.team17.com/news/overcooked-2-faq",
+      "borrow": "Make one player’s handoff useful immediately."
+    },
+    {
+      "name": "PEAK",
+      "url": "https://landfall.se/peak",
+      "borrow": "Give the first player across the tools to help the last."
+    },
+    {
+      "name": "Chained Together",
+      "url": "https://store.steampowered.com/app/2567870/Chained_Together/",
+      "borrow": "Turn a risky jump into a shared call."
+    },
+    {
+      "name": "R.E.P.O.",
+      "url": "https://store.steampowered.com/app/3241660/REPO/",
+      "borrow": "Give the team something awkward to maneuver together."
+    },
+    {
+      "name": "Unrailed!",
+      "url": "https://store.steampowered.com/app/1016920/Unrailed/",
+      "borrow": "Put the deadline in the room where everyone sees it."
+    },
+    {
+      "name": "Spaceteam",
+      "url": "https://sleepingbeastgames.com/posts/14/",
+      "borrow": "Route the instruction to someone without the matching control."
+    },
+    {
+      "name": "Project Zomboid",
+      "url": "https://store.steampowered.com/app/108600/Project_Zomboid/",
+      "borrow": "Distinguish what the camera shows from what the player sees."
+    },
+    {
+      "name": "Diablo IV",
+      "url": "https://news.blizzard.com/en-gb/article/23954932/combatting-demons-with-accessibility-in-diablo-iv",
+      "borrow": "Keep player and threat silhouettes separately readable."
+    },
+    {
+      "name": "Hades",
+      "url": "https://www.youtube.com/watch?v=YZZFlcE0fWE",
+      "borrow": "Show a useful escape lane during a windup."
+    },
+    {
+      "name": "Death’s Door",
+      "url": "https://www.devolverdigital.com/games/deaths-door",
+      "borrow": "Frame the dodge and the threat together."
+    },
+    {
+      "name": "Don't Starve Together",
+      "url": "https://www.klei.com/games/dont-starve-together",
+      "borrow": "Make shared pools of safety readable at a glance."
+    },
+    {
+      "name": "Divinity: Original Sin 2",
+      "url": "https://store.steampowered.com/app/435150/Divinity_Original_Sin_2/",
+      "borrow": "Support separate actions with easy rendezvous."
+    },
+    {
+      "name": "Monaco",
+      "url": "https://store.steampowered.com/app/113020/Monaco_Whats_Yours_Is_Mine/",
+      "borrow": "Use specialists to converge on a common objective."
+    },
+    {
+      "name": "Deep Rock Galactic",
+      "url": "https://www.deeprockgalactic.com/",
+      "borrow": "Give mission choice a physical gathering place."
+    },
+    {
+      "name": "Darkwood",
+      "url": "https://www.darkwoodgame.com/presskit/",
+      "borrow": "Top-down horror with limited information. Borrow the gap between a sound and positive visual identification."
+    },
+    {
+      "name": "Among Us",
+      "url": "https://www.innersloth.com/role-peek-the-shapeshifter/",
+      "borrow": "Copies can match name, color and cosmetics yet leave evidence. Borrow the evidence trail for the hotel."
+    },
+    {
+      "name": "Whispers from the Star",
+      "url": "https://store.steampowered.com/app/3730100/",
+      "borrow": "Let players ask natural questions while pursuing an immediate objective."
+    }
+  ],
+  "review": {
+    "scope": "Second-pass design review. Beat durations are unplaytested elapsed-minute estimates for a first-time group of 2–4, from entry to the stated payoff. Ranges include orientation and ordinary coordination. The original timeline gives the route outline.",
+    "priority": "High marks an active route needing a rework. Medium marks a promising route with a consequential cue, role or recovery gap. Low marks a useful breather with focused polish. Within a band, levels stay in catalogue order.",
+    "effort": "S is room tuning, small art or a local UI change. M spans a room and a reusable cue or interaction. L introduces a substantial encounter or networked system."
+  },
+  "across": [
+    {
+      "area": "Session loop",
+      "effort": "M",
+      "title": "Give Base Alpha a round trip",
+      "critique": "The shutter sends individuals to Level 0. The return through the store and Hub works as room travel, with little recognition of a completed trip.",
+      "change": "Offer one route at the terminal, show who has reached the staging line, and put a return instruction on the route card. At the locker wall, recap who returned and which find opened a new route.",
+      "why": "Friends have a reason to regroup and a place to tell the story. Target one shared departure and return within the first session.",
+      "engine": "R16 travel and visit flags, R17 events, new session route and return state.",
+      "references": [
+        "Deep Rock Galactic"
+      ]
+    },
+    {
+      "area": "Onboarding",
+      "effort": "M",
+      "title": "Teach one cooperative action in the first ten minutes",
+      "critique": "Supplies, lockers and branching travel compete for attention. Threshold can lead straight to a quiet office, skipping any shared action.",
+      "change": "Gather at the Base Alpha shutter and follow Vale through the Threshold. The crew checks its kit, holds a lever together, sees Vale taken and applies the Smiler's rule. Direct exits and a field card support returning and split groups.",
+      "why": "Every friend gets a useful input and learns a fallback before the first dangerous room. Observe who operates a control without verbal coaching.",
+      "engine": "R12 items, R14 entity cues, R15 holds, new floor markers and guided encounter.",
+      "references": [
+        "It Takes Two"
+      ]
+    },
+    {
+      "area": "Failure and recovery",
+      "effort": "M",
+      "title": "Give separated friends a place to meet",
+      "critique": "Smiler capture can strand a player on another level and drop their backpack. A Skin-Stealer sends its victim to the start and carries their gear before shedding it. One-way doors can split a group without a hunt. The Hub and suitcase help once discovered.",
+      "change": "On separation, show each player a last-known doorway and one valid rendezvous. Offer a short return or kit retrieval job to the displaced player. On a Skin-Stealer reset, give the returned player a clear route back to a safe meeting point and let the crew decide whether to retrieve optional loot.",
+      "why": "The separated player keeps a useful role and teammates can choose whether to recover the bag. Target a controllable task within 30 seconds of capture.",
+      "engine": "R14 recovery and R16 discoveries, new landmark pings and recovery handoff.",
+      "references": [
+        "Lethal Company"
+      ]
+    },
+    {
+      "area": "Pacing",
+      "effort": "S",
+      "title": "Alternate decisions and breathers",
+      "critique": "The office and grassrooms already offer relief. Several other direct routes can create consecutive walks, and utility and pool set pieces are easy to bypass.",
+      "change": "Mark one signature encounter on each nominated expedition. Pair a pursuit or timed crossing with a nearby short release room. Watch for more than 45 seconds of travel or 20 seconds of idle holding in an active beat and shorten the stretch or add a call.",
+      "why": "Quiet scenes have more impact after a shared scare, and each route has a payoff worth describing.",
+      "engine": "R13 themes, R15 set-piece landmarks, authored route cues.",
+      "references": [
+        "Darkwood"
+      ]
+    },
+    {
+      "area": "Entity variety",
+      "effort": "M",
+      "title": "Teach a different response to each entity",
+      "critique": "Smiler and Skin-Stealer already have different disengage rules, though the view can make both read as a dark sprite to run from. The Level 7 pass is atmospheric.",
+      "change": "Give the Smiler a face-and-light-off cue, the Skin-Stealer a broken-trail cue after a solid corner, and the sea beast a timed crossing wake. Trial Mimicry only when noise and silence become distinguishable actions.",
+      "why": "Friends can identify the threat through what it makes them do. Test whether each group names the counter after one recovery.",
+      "engine": "R13 LOS and light, R14 enemies and sound, new edge cues and optional sweep state.",
+      "references": [
+        "Project Zomboid",
+        "Darkwood",
+        "Phasmophobia"
+      ]
+    },
+    {
+      "area": "Voice chat",
+      "effort": "M",
+      "title": "Give calls something visible to point at",
+      "critique": "Voice can carry fear and role coordination. Optional entity voice already has a separate push-to-talk capture setting. Friends using external chat or no mic still need to read intent and solve clues.",
+      "change": "Use contextual ready, hold and regroup pings that name the actual target. Use a broad directional caption for threats and a small posture change for players holding or hiding. Make identity evidence visible regardless of voice settings.",
+      "why": "Calls become shorter and clearer while a quiet crew can still coordinate. Test the same chase, relay and identity check in both conditions.",
+      "engine": "R14 entity sound and opt-in voice, R15 flags, new visual pings and captions.",
+      "references": [
+        "Lethal Company",
+        "Phasmophobia"
+      ]
+    },
+    {
+      "area": "Progression",
+      "effort": "M",
+      "title": "Turn trip events into souvenirs",
+      "critique": "R17 already awards permanent outfits for visits or play, and Base Alpha has a working locker. The expedition terminal is flavor and a grassrooms letterbox already contains a photo.",
+      "change": "On return, pin one discovered route mark or found photo on a shared board and link outfit unlock text to the actual event, such as the clean dock run. Keep route access and friend recognition clear across clothing colors.",
+      "why": "A successful trip leaves something a friend can see, and a near miss suggests a specific next attempt.",
+      "engine": "R12 photo, R16 discoveries, R17 achievements and outfits, new return summary and souvenir record.",
+      "references": [
+        "Deep Rock Galactic"
+      ]
+    },
+    {
+      "area": "Replay",
+      "effort": "M",
+      "title": "Leave the crew one unfinished lead",
+      "critique": "Generated layouts and discovery doors already vary, but incidental room counts rarely tell a group what to try tomorrow.",
+      "change": "End the return recap with one reachable missed branch and one role challenge drawn from known events. Keep the clue in the route log so a returning friend can propose it in seconds.",
+      "why": "A crew comes back to finish a story it already started, such as swapping paddlers for a clean dock run.",
+      "engine": "R15 set pieces and R17 events, new persisted lead selection.",
+      "references": [
+        "Phasmophobia"
+      ]
+    },
+    {
+      "area": "Characters and reactive rooms",
+      "title": "Give AI characters a job the crew can see",
+      "effort": "M",
+      "critique": "The voice path attributes speech and supports creature reactions. The guide adds a shared task and a consequence the crew sees.",
+      "change": "Build the guide with authored cues and a validated gear handoff. Add optional addressed conversation after the offline route works.",
+      "why": "The crew learns from Vale and then applies the rule on its own. Use the same test for later researchers, traders and liars.",
+      "engine": "R12 inventory, R14 entity and voice cues, R15 holds, new NPC agenda, turn-taking and server-validated actions.",
+      "references": [
+        "Whispers from the Star",
+        "Phasmophobia"
+      ]
+    }
+  ],
+  "comparisons": [
+    {
+      "title": "Fear and darkness",
+      "detail": "Darkwood uses limited vision from an overhead camera. The developers describe how hearing something move without seeing the cause shaped the game's horror. In first person the view direction already hides much of the room. Here, let walls and light hide the threat even when the player can see the surrounding floor plan. Level 6 can use a local light pool and a broad audio direction arc. Keep exact noise rings for player-made actions so the cue does not become an enemy tracker.",
+      "sources": [
+        {
+          "label": "Darkwood press kit",
+          "url": "https://www.darkwoodgame.com/presskit/"
+        },
+        {
+          "label": "Developer interview",
+          "url": "https://www.gamedeveloper.com/design/how-i-darkwood-i-s-visibility-mechanics-create-a-new-kind-of-horror"
+        }
+      ]
+    },
+    {
+      "title": "Chase and hiding",
+      "detail": "The Indie Stone describes lighting tiles to show Project Zomboid's viewing arc and LOS. Kinetic documents Phasmophobia's chase-and-hide behavior and voice-sensitive ghosts. A first-person player loses the pursuer around a corner naturally. In isometric, keep the corner cutaway readable while masking the pursuer beyond it. Use a short lost-trail cue and readable crouch or hide pose. For the Level 7 sweep, borrow the advance warning from Hades' attack telegraphs and place it at the actual crossing.",
+      "sources": [
+        {
+          "label": "Project Zomboid developer blog",
+          "url": "https://projectzomboid.com/blog/news/2023/07/knox-event-30-years-on/"
+        },
+        {
+          "label": "Phasmophobia hunt notes",
+          "url": "https://www.kineticgames.co.uk/news/phasmophobia-nightmare-rhxys"
+        },
+        {
+          "label": "Hades patch notes",
+          "url": "https://www.supergiantgames.com/blog/hades-updates/"
+        }
+      ]
+    },
+    {
+      "title": "Imposters",
+      "detail": "Innersloth's Shapeshifter can copy name, color and cosmetics, and the transformation can leave discoverable evidence. A first-person voice behind a door can suggest a friend before the player sees them. In the hotel, use evidence at readable floor scale and a copied gesture that arrives late. Once friends see two matching suits, the room should give them a way to investigate.",
+      "sources": [
+        {
+          "label": "Among Us role preview",
+          "url": "https://www.innersloth.com/role-peek-the-shapeshifter/"
+        }
+      ]
+    },
+    {
+      "title": "Co-op readability",
+      "detail": "Lethal Company makes radar help and remotely locked doors a separate job. Monaco gives its lookout distinctive information in a top-down team. Borrow that asymmetry for the Series breaker and the Level 9 porch. Show what the holder controls, the runner's last confirmed landmark and the next call. A crew should still tell from sprites and station art who is holding, ready or moving.",
+      "sources": [
+        {
+          "label": "Lethal Company developer listing",
+          "url": "https://store.steampowered.com/app/1966720/Lethal_Company/"
+        },
+        {
+          "label": "Monaco developer listing",
+          "url": "https://store.steampowered.com/app/113020/Monaco_Whats_Yours_Is_Mine/"
+        }
+      ]
+    }
+  ],
+  "aiCharacters": {
+    "summary": "Design review · The first milestone is a Level 0 hazmat guide whose disappearance teaches the Smiler's rule.",
+    "topics": [
+      {
+        "title": "The tutorial guide",
+        "detail": "Vale walks with the crew, hands out loaner gear, teaches a shared lever and takes optional questions. A scripted attack opens the group's first opportunity to apply the rule."
+      },
+      {
+        "title": "Who hears whom",
+        "detail": "Opted-in microphone frames already identify their sender. Nearby NPCs take one turn at a time, show their addressee, and respond to pings and text choices as well as speech."
+      },
+      {
+        "title": "Characters and world state",
+        "detail": "The server owns agendas, items, doors and quest progress. Authored cues carry every required fact. The model improvises short replies within the scene."
+      },
+      {
+        "title": "Build order and hosting",
+        "detail": "Stage and test the guide with the brain offline. Pilot free speech on the owner's Mac, then measure latency and actual cost before adding always-on hosted voice."
+      }
+    ]
+  }
+}
+</script>
+<script>
+"use strict";
+const data = JSON.parse(document.getElementById("data").textContent);
+const levels = new Map(data.levels.map(level => [level.id, level]));
+const games = new Map(data.games.map(game => [game.name, game]));
+const mechanics = new Map(data.mechanics.map(mechanic => [mechanic.id, mechanic]));
+const ns = "http://www.w3.org/2000/svg";
+const byId = id => document.getElementById(id);
+const map = byId("map");
+const selectedCard = byId("card");
+let selected = data.defaultLevel;
+const order = byId("level-order");
+const picker = byId("level-picker");
+const enabled = new Set(data.filters.filter(filter => filter.enabled).map(filter => filter.id));
+
+function el(tag, content, className) {
+  const node = document.createElement(tag);
+  if (content !== undefined) node.textContent = content;
+  if (className) node.className = className;
+  return node;
+}
+function svg(tag, attributes) {
+  const node = document.createElementNS(ns, tag);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  return node;
+}
+function link(name, url) {
+  const node = el("a", name);
+  node.href = url;
+  return node;
+}
+function icon(mechanic) {
+  const node = svg("svg", {viewBox:"0 0 24 24", class:"icon", "aria-hidden":"true"});
+  node.append(svg("path", {d:mechanic.icon}));
+  return node;
+}
+function section(title, content) {
+  const block = el("div", undefined, "card-section");
+  block.append(el("h3", title), content);
+  return block;
+}
+function chipRow(values) {
+  const row = el("div", undefined, "chips");
+  row.append(...values);
+  return row;
+}
+function select(id, focusMap = false) {
+  selected = id;
+  picker.value = id;
+  renderMap();
+  renderCard();
+  if (focusMap) byId("node-" + id).focus();
+}
+function mapPoint(level) {
+  return [77 + level.position[0] * 153, 40 + level.position[1] * 76];
+}
+function clipped(from, to) {
+  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+  const portion = Math.min(59 / Math.abs(dx), 18 / Math.abs(dy));
+  return [from[0] + dx * portion, from[1] + dy * portion];
+}
+function renderMap() {
+  map.replaceChildren();
+  const defs = svg("defs", {});
+  for (const [id, label] of Object.entries(data.statuses)) {
+    const marker = svg("marker", {id:"arrow-" + id, viewBox:"0 0 8 8", refX:7, refY:4, markerWidth:6, markerHeight:6, orient:"auto-start-reverse", class:id});
+    marker.append(svg("path", {d:"M0 0 L8 4 L0 8Z", fill:"var(--status)"}));
+    defs.append(marker);
+  }
+  map.append(defs);
+  for (const edge of data.edges) {
+    const filter = edge.kind === "discovery" ? "discovery" : edge.status;
+    if (!enabled.has(filter)) continue;
+    const a = mapPoint(levels.get(edge.from));
+    const b = mapPoint(levels.get(edge.to));
+    const offset = edge.bend || 0;
+    const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const distance = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    mid[0] += offset * (b[1] - a[1]) / distance;
+    mid[1] -= offset * (b[0] - a[0]) / distance;
+    const from = clipped(a, mid);
+    const to = clipped(b, mid);
+    const near = [edge.from, edge.to].includes(selected);
+    const path = svg("path", {d:`M${from.join(",")} Q${mid.join(",")} ${to.join(",")}`, class:["route",edge.status,edge.kind,near ? "near" : ""].join(" "), "marker-end":`url(#arrow-${edge.status})`});
+    if (edge.twoWay) path.setAttribute("marker-start", `url(#arrow-${edge.status})`);
+    const title = svg("title", {});
+    title.textContent = edge.label;
+    path.append(title);
+    map.append(path);
+  }
+  for (const level of levels.values()) {
+    const [x, y] = mapPoint(level);
+    const node = svg("g", {id:"node-" + level.id, transform:`translate(${x} ${y})`, class:"node " + level.status,
+      tabindex:0, role:"button", "aria-label":level.title + ", " + data.statuses[level.status], "aria-pressed":level.id === selected});
+    node.append(svg("rect", {x:-58, y:-17, width:116, height:34, rx:2}));
+    const label = svg("text", {y:5});
+    label.textContent = level.label;
+    node.append(label);
+    node.addEventListener("click", () => select(level.id, true));
+    node.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        select(level.id, true);
+      }
+    });
+    map.append(node);
+  }
+}
+function minuteRange(min, max) {
+  return (min === max ? min : min + "–" + max) + " min";
+}
+function effortTag(effort) {
+  const badge = el("span", effort, "effort");
+  badge.setAttribute("aria-label", {S:"Small effort", M:"Medium effort", L:"Large effort"}[effort]);
+  return badge;
+}
+function renderCritique(review) {
+  const block = el("section", undefined, "critique");
+  const bars = el("ul", undefined, "timings");
+  bars.setAttribute("aria-label", "Estimated minutes per beat");
+  const longest = Math.max(...review.beats.map(beat => beat.max));
+  for (const beat of review.beats) {
+    const item = el("li");
+    const label = el("div", undefined, "time-label");
+    label.append(el("span", beat.title), el("span", minuteRange(beat.min, beat.max)));
+    const track = el("div", undefined, "time-track");
+    track.setAttribute("aria-hidden", "true");
+    const max = el("div", undefined, "time-max");
+    const min = el("div", undefined, "time-min");
+    max.style.width = (100 * beat.max / longest) + "%";
+    min.style.width = (100 * beat.min / beat.max) + "%";
+    max.append(min);
+    track.append(max);
+    item.append(label, track);
+    bars.append(item);
+  }
+  const list = el("ol", undefined, "improvements");
+  for (const item of review.improvements) {
+    const row = el("li");
+    const title = el("strong", item.change);
+    const engine = el("p", "Engine · " + item.engine.replace("; new", ". New") + ". ", "engine");
+    engine.append(link(item.reference, games.get(item.reference).url));
+    row.append(title, effortTag(item.effort), el("p", item.why), engine);
+    list.append(row);
+  }
+  const isometric = el("p");
+  isometric.append(el("strong", "Isometric. "), review.isometric);
+  const tags = [review.pace, review.complexity, review.priority + " improvement need"];
+  block.append(el("h3", "Critique & improvements"),
+    el("p", minuteRange(...review.total) + " total · first-time group of 2–4", "review-total"),
+    chipRow(tags.map(tag => el("span", tag, "verdict"))), bars,
+    el("p", review.verdict), isometric, el("h3", "Ranked improvements"), list);
+  return block;
+}
+function renderPicker() {
+  const priority = {High:0, Medium:1, Low:2};
+  const sorted = [...levels.values()];
+  const byNeed = order.value === "need";
+  if (byNeed) sorted.sort((a,b) => priority[a.critique.priority] - priority[b.critique.priority]);
+  picker.replaceChildren(...sorted.map(level => {
+    const text = byNeed ? level.critique.priority + " · " + level.title : level.title;
+    const option = el("option", text);
+    option.value = level.id;
+    return option;
+  }));
+  picker.value = selected;
+  const guide = byId("priority-guide");
+  guide.textContent = data.review.priority;
+  guide.hidden = !byNeed;
+}
+function renderCard() {
+  const level = levels.get(selected);
+  const head = el("div", undefined, "card-head");
+  head.append(el("h2", level.title), el("span", data.statuses[level.status], "badge " + level.status));
+  const timeline = el("ol", undefined, "timeline");
+  timeline.tabIndex = 0;
+  timeline.setAttribute("aria-label", "Beat timeline");
+  for (const beat of level.beats) {
+    const stop = el("li", undefined, "beat");
+    stop.append(el("span", beat.time + " min"), el("b", beat.title), el("p", beat.detail));
+    timeline.append(stop);
+  }
+  const checks = el("div", undefined, "criteria");
+  for (const criterion of data.checklist) {
+    const pass = level.score.includes(criterion.id);
+    const check = el("span", (pass ? "✓ " : "○ ") + criterion.label, "criterion" + (pass ? " pass" : ""));
+    check.title = pass ? "Evidence in the reviewed route" : "Gap in the reviewed route";
+    checks.append(check);
+  }
+  const detail = el("dl", undefined, "details");
+  for (const [term, value] of [["Co-op",level.coop], ["Entities",level.entities], ["Recovery",level.recovery]]) {
+    detail.append(el("dt", term), el("dd", value));
+  }
+  const exits = el("ul", undefined, "exits");
+  for (const edge of data.edges.filter(edge => edge.from === selected || edge.to === selected)) {
+    const outgoing = edge.from === selected;
+    const target = levels.get(outgoing ? edge.to : edge.from);
+    const item = el("li");
+    const direction = edge.twoWay ? "↔" : outgoing ? "→" : "←";
+    const button = el("button", direction + " " + target.label);
+    button.addEventListener("click", () => {
+      select(target.id);
+      selectedCard.querySelector("h2").focus();
+    });
+    item.append(button, el("span", data.statuses[edge.status] + " · " + edge.label));
+    exits.append(item);
+  }
+  const refLinks = level.references.map(name => link(name, games.get(name).url));
+  const sourceLinks = level.sources.map(source => link(source.label, source.url));
+  const used = level.mechanics.map(id => {
+    const mechanic = mechanics.get(id);
+    const label = el("span", undefined, "key-mechanic");
+    label.append(icon(mechanic), " " + mechanic.label);
+    return label;
+  });
+  selectedCard.replaceChildren(head, el("p", level.summary, "summary"),
+    renderCritique(level.critique),
+    section("Beat timeline", timeline),
+    section(`Fun checklist · ${level.score.length}/${data.checklist.length}`, checks),
+    detail, section("AI character hook · proposal", el("p", level.aiHook)), section("Connections", exits),
+    section("Mechanics in this route", chipRow(used)), section("Reference games", chipRow(refLinks)),
+    section("Sources", chipRow(sourceLinks)));
+  selectedCard.querySelector("h2").tabIndex = -1;
+}
+const updated = byId("updated");
+updated.dateTime = data.updated;
+updated.textContent = "Last updated " + data.updated + " · AI character review";
+byId("ai-summary").textContent = data.aiCharacters.summary;
+for (const topic of data.aiCharacters.topics) {
+  const column = el("div");
+  column.append(el("h3", topic.title), el("p", topic.detail));
+  byId("ai-topics").append(column);
+}
+map.setAttribute("viewBox", "0 0 " + data.mapSize.join(" "));
+for (const filter of data.filters) {
+  const label = el("label");
+  const input = el("input");
+  input.type = "checkbox";
+  input.checked = enabled.has(filter.id);
+  input.addEventListener("change", () => {
+    if (input.checked) enabled.add(filter.id);
+    else enabled.delete(filter.id);
+    renderMap();
+  });
+  label.append(input, " " + filter.label);
+  byId("filters").append(label);
+}
+for (const [id, label] of Object.entries(data.statuses)) byId("status-legend").append(el("span", label, "key " + id));
+for (const mechanic of mechanics.values()) {
+  const column = el("div");
+  const title = el("h3");
+  title.append(icon(mechanic), " " + mechanic.label);
+  column.append(title, el("p", mechanic.description));
+  byId("mechanics").append(column);
+}
+for (const game of games.values()) {
+  const column = el("div");
+  column.append(link(game.name, game.url), el("p", game.borrow));
+  byId("games").append(column);
+}
+const reviewNote = el("p", data.review.scope + " " + data.review.effort, "review-note");
+byId("across-title").after(reviewNote);
+for (const item of data.across) {
+  const row = el("li");
+  const heading = el("h3", item.area + " · " + item.title);
+  heading.append(effortTag(item.effort));
+  const refs = chipRow(item.references.map(name => link(name, games.get(name).url)));
+  row.append(heading, el("p", item.critique), el("p", item.change), el("p", item.why),
+    el("p", "Engine · " + item.engine, "engine"), refs);
+  byId("across").append(row);
+}
+for (const item of data.comparisons) {
+  const column = el("div");
+  column.append(el("h3", item.title), el("p", item.detail),
+    chipRow(item.sources.map(source => link(source.label, source.url))));
+  byId("comparisons").append(column);
+}
+order.addEventListener("change", renderPicker);
+picker.addEventListener("change", () => select(picker.value));
+renderPicker();
+select(selected);
+</script>
+</body>
+</html>

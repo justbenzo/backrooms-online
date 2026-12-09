@@ -39,6 +39,7 @@
   const INK = '#05060a', BG = '#0d0d16', LINE = '#dcc79c', DIM = '#8f8688', TXT = '#f7e9c4', HI = '#fffbe6', GOLD = '#e9b548', RED = '#de5a42';
   H.UI = (canvas, icons) => {
     const c = canvas.getContext('2d'); let VW = 1, VH = 1, ttl = null, msg = null, menu = null, deal = null, toast = null, regs = [], m = { x: -99, y: -99 }, press = null, drag = null, lastRow = null, stirred = 0;
+    const timedToasts = [];
     const width = (s, k = 1) => { let w = 0; for (const ch of s) w += adv(ch) * k; return w - k; };
     const adv = ch => { if (ch === ' ') return 4; const q = F[ch.charCodeAt(0) - 32]; if (!q) return 6; let a = 5; while (a > 1 && !q[a - 1]) a--; let b = 0; while (b < 4 && !q[b]) b++; return a - b + 1; };
     const text = (s, x, y, col, k = 1, gap = 0) => { c.fillStyle = col; for (const ch of s) { const q = F[ch.charCodeAt(0) - 32]; if (q && ch !== ' ') { let b = 0; while (b < 4 && !q[b]) b++; for (let i = b; i < 5; i++) for (let j = 0; j < 9; j++) if (q[i] >> j & 1) c.fillRect(x + (i - b) * k, y + j * k, k, k); } x += adv(ch) * k + gap; } };
@@ -86,8 +87,8 @@
       title(a, b, big) { ttl = { a: a || '', b: b || '', t: 0, big }; },
       say(s, done) { msg = { p: [].concat(s), i: 0, t: 0, done }; menu = null; },
       next() { if (!msg) return false; if (msg.t * 48 < msg.p[msg.i].length) { msg.t = 99; return true; } if (++msg.i < msg.p.length) { msg.t = 0; return true; } const d = msg.done; msg = null; d && d(); return false; },
-      toast(s) { toast = { s, t: 0 }; },
-      clear() { msg = menu = deal = toast = ttl = null; U.bag(false); },
+      toast(s, duration) { if (duration === undefined) toast = { s, t: 0, duration: 2 }; else timedToasts.push({ s, t: 0, duration }); },
+      clear() { msg = menu = deal = toast = ttl = null; timedToasts.length = 0; U.bag(false); },
       menu(title, list, x = m.x, y = m.y) { menu = list.length ? { title, list, x, y } : null; },
       // two ways to answer something, with what each one risks. d: { key, title, opts: [[name, what it means, pick]], left, all, note }. Without opts: waiting. null puts it away
       deal(d) { deal = d && { ...d, sel: deal && deal.key === d.key ? deal.sel : -1 }; if (d) { menu = null; U.bag(false); } }, get dealOn() { return deal; },
@@ -120,7 +121,17 @@
       wheel(d) { if (H.front && H.front.wheel(d)) return true; const r = at(m); if (r && r.side) { bag.off[r.side] = Math.max(0, bag.off[r.side] + Math.sign(d)); return true; } return false; },
       draw(s) {                                      // s: { mark, t, front, end, tip, stick, torch, rest }
         const { t } = s; c.clearRect(0, 0, VW, VH); const dt = Math.min(.1, Math.max(0, t - (U.last ?? t))); U.last = t; regs = []; foot = null;
-        const notice = () => { if (toast) { toast.t += dt; if (toast.t > 2) toast = null; else { const w = width(toast.s); c.globalAlpha = Math.min(1, (2 - toast.t) * 3); shade(toast.s, Math.round((VW - w) / 2), VH - 70, HI); c.globalAlpha = 1; } } };
+        const notice = () => {
+          if (toast && (toast.t += dt) > toast.duration) toast = null;
+          const timed = timedToasts[0];
+          if (timed && (timed.t += dt) > timed.duration) timedToasts.shift();
+          const note = timedToasts[0] || toast;
+          if (!note) return;
+          c.globalAlpha = Math.min(1, (note.duration - note.t) * 3);
+          const lines = timedToasts.length ? wrap(note.s, VW - 16) : [note.s];
+          lines.forEach((s, i) => shade(s, Math.round((VW - width(s)) / 2), VH - 70 + i * 11, HI));
+          c.globalAlpha = 1;
+        };
         if (s.front) { H.front.draw(s.front); notice(); if (stirred > 0) stirred--; return; }
         if (s.end) { H.ending(U, s.end); return; }
         for (const o of s.names || []) { c.globalAlpha = o.a; shade(o.name, Math.round(o.x - width(o.name) / 2), Math.round(o.y), H.net.nameColour(o.col)); } c.globalAlpha = 1;

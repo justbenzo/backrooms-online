@@ -4,6 +4,12 @@
 // No DOM beyond WebSocket, so Node can run it in a test.
 (function (g) {
   const H = g.HUM, B = H.bag, W = () => H.state, NT = H.net = { live: false, used: false, id: 0, col: 0, room: null };   // used: this page has joined a server, so it must never write the single-player save
+  let outfit = {}, owned = [], lastMe;
+  H.outfit = {
+    mine: () => ({ ...outfit }),
+    set: outfit => { if (NT.live) NT.sendObject({ t: 'outfit', outfit }); },
+    owned: () => [...owned]
+  };
   // per-player suit colours, multiplied into the yellow of the hazmat sheet. 0 is the suit as drawn
   NT.TINT = [null, [1.0, .42, .36], [.42, .78, 1.0], [.50, 1.0, .46], [.92, .52, 1.0], [1.0, .66, .30], [.95, .95, .95], [.40, .50, 1.0]];
   NT.nameColour = col => `rgb(${[247, 233, 196].map((c, i) => Math.round(c * (.65 + .35 * (NT.TINT[col]?.[i] ?? 1)))).join(',')})`;
@@ -16,11 +22,16 @@
   NT.sendBinary = packet => { if (NT.live && ws?.readyState === 1 && ws.bufferedAmount < 32050) ws.send(packet); };
   NT.connect = (url, credentials, code) => {
     NT.close();
-    if (code) { url = new URL(url); url.searchParams.set('s', code); }
+    if (code || H.TEST) {
+      url = new URL(url, g.location?.href);
+      if (code) url.searchParams.set('s', code);
+      if (H.TEST) url.searchParams.set('test', '');
+    }
+    lastMe = null; outfit = {}; owned = [];
     const sock = ws = new g.WebSocket(url);
     sock.onopen = () => { if (ws === sock) NT.send('hello', credentials); };
     sock.onerror = () => { if (ws === sock) emit('error'); };
-    sock.onmessage = e => { if (ws !== sock) return; let m; try { m = JSON.parse(e.data); } catch (x) { return; } const [t, d] = Array.isArray(m) ? m : m?.t === 'ent-say' ? [m.t, m] : []; if (!t) return; if (t === 'welcome') NT.code = code; if (got[t]) got[t](d); emit(t, d); };
+    sock.onmessage = e => { if (ws !== sock) return; let m; try { m = JSON.parse(e.data); } catch (x) { return; } const [t, d] = Array.isArray(m) ? m : ['ent-say', 'ach', 'outfit'].includes(m?.t) ? [m.t, m] : []; if (!t) return; if (t === 'welcome') NT.code = code; if (got[t]) got[t](d); emit(t, d); };
     sock.onclose = () => { if (ws !== sock) return; ws = null; NT.live = false; NT.code = null; peers.clear(); resetCoop(); emit('close'); }; return NT;
   };
   NT.close = () => { const sock = ws; ws = null; NT.live = false; peers.clear(); resetCoop(); NT.code = null; if (sock) { H.voice?.stop(); H.entityVoice?.stop(); sock.close(); } };
@@ -45,7 +56,7 @@
   const ride = d => d.ride ? { ride: d.ride, s: d.s, v: d.v, slope: d.slope, branch: d.branch ?? null, branchAt: d.branchAt ?? null } : null;
   const peer = d => {
     let p = peers.get(d.id); if (!p) peers.set(d.id, p = { id: d.id, s: [], step: 0 }); if (p.room !== d.room) { p.s = []; p.rideS = null; p.rideEnd = null; p.ride = p.carry = null; p.x = undefined; p.sure = 0; }
-    Object.assign(p, { name: d.name ?? p.name, col: d.col ?? p.col, room: d.room, dir: d.dir ?? p.dir, look: d.look || p.look || 'hazmat', torch: d.torch, aim: d.aim, raft: d.raft, seat: d.seat, busy: d.raft ? !!d.oar : undefined, net: d.anim || p.net || ['idle', 0] }); p.tint = NT.TINT[p.col] || null; p.anim ??= p.net;
+    Object.assign(p, { name: d.name ?? p.name, col: d.col ?? p.col, room: d.room, outfit: d.outfit || p.outfit || {}, dir: d.dir ?? p.dir, look: d.look || p.look || 'hazmat', torch: d.torch, aim: d.aim, raft: d.raft, seat: d.seat, busy: d.raft ? !!d.oar : undefined, net: d.anim || p.net || ['idle', 0] }); p.tint = NT.TINT[p.col] || null; p.anim ??= p.net;
     if (d.x !== undefined && Number.isFinite(d.t) && (d.ride || p.ride)) {
       clock(d.t); p.rideS ||= []; remember(p.rideS, d); p.rideEnd = d.ride ? null : d.t;
     }
@@ -59,10 +70,10 @@
   NT.others = room => [...peers.values()].filter(p => p.x !== undefined && (!room || p.room === room));
 
   // ---- what this browser tells the server
-  NT.onEnterRoom = id => { if (!NT.live) return; NT.room = id; attachment = null; raftSamples.clear(); rideSamples.length = 0; const m = W().me; NT.send('room', { id, x: r2(m.x), y: r2(m.y), z: r2(m.z), dir: m.dir }); sent = ''; };
+  NT.onEnterRoom = id => { if (!NT.live) return; NT.room = id; lastMe = null; attachment = null; raftSamples.clear(); rideSamples.length = 0; const m = W().me; NT.send('room', { id, x: r2(m.x), y: r2(m.y), z: r2(m.z), dir: m.dir }); sent = ''; };
   // m: { x, y, z, dir, aim, moving, run, slow, torch, safe, gone, anim: [k, frame], look }. Call every frame
   NT.onTick = m => {
-    if (!NT.live) return; const t = now(), dt = Math.min(.1, t - (beat || t)); beat = t;
+    if (!NT.live) return; lastMe = m; const t = now(), dt = Math.min(.1, t - (beat || t)); beat = t;
     if (!H.coop?.state.carry && t - sentAt > .1 && NT.room === W().room) { const d = { room: NT.room, gen, x: r2(m.x), y: r2(m.y), z: r2(m.z), dir: m.dir, aim: r2(m.aim || 0), moving: +!!m.moving, run: +!!m.run, slow: +!!m.slow, torch: +!!m.torch, safe: +!!m.safe, gone: +!!m.gone, anim: m.anim, look: m.look }, s = JSON.stringify(d); if (s !== sent || t - sentAt > 1) { NT.send('pos', d); sent = s; sentAt = t; } }
     for (const p of peers.values()) { if (p.raft || p.rideS) continue; const q = at(p.s, t - LAG); if (!q) continue; const went = Math.hypot(q[1] - p.x, q[2] - p.y), k = p.net[0]; p.x = q[1]; p.y = q[2]; p.z = q[3]; p.step += went; p.anim = k !== 'walk' && k !== 'run' ? p.net : went > 1e-4 ? [k, Math.floor(p.step * (k === 'run' ? 2.75 : 3.55)) % 8] : ['idle', 0]; }
     const L = W().life[W().room]; if (L) for (const b of L.list) { if (!b._s) continue; const q = at(b._s, t - ELAG), x = b.x, y = b.y; b.x = q[1]; b.y = q[2]; b.z = q[3]; b.went = Math.hypot(b.x - x, b.y - y); b.step = (b.step || 0) + b.went; if (b._a !== undefined) b.a = (b.a ?? b._a) + (b._a - (b.a ?? b._a)) * Math.min(1, dt * 8); }
@@ -124,11 +135,26 @@
   // ---- what the server tells this browser
   const life = d => {
     const w = W(); if (d.room !== w.room) return; const old = new Map(((w.life[d.room] || {}).list || []).map(b => [b.id, b])), t = now(), list = [];
+    if (lastMe && !lastMe.torch && !lastMe.gone && !w.me.on && !owned.includes('smiler_dark') && d.list.some(s => {
+      const b = old.get(s.id), dx = s.x - w.me.x, dy = s.y - w.me.y, dist = Math.hypot(dx, dy);
+      return b && b.mode !== 'gone' && s.k === 'smiler' && s.mode === 'gone' && s.held >= 2.2 && s.a > 0 &&
+        dist > 2.3 && H.grid.apart(lastMe.aim, Math.atan2(dy, dx)) < .62 &&
+        NT.others(d.room).every(p => Math.hypot(s.x - p.x, s.y - p.y) >= dist);
+    })) NT.sendObject({ t: 'ach', id: 'smiler_dark' });
     for (const s of d.list) { let b = old.get(s.id); const { x, y, z, a, ...rest } = s; if (!b) b = { x, y, z, a, step: 0 }; if (!b._s) b._s = []; b._s.push([t, x, y, z]); if (b._s.length > 6) b._s.shift(); if (!('wears' in s)) delete b.wears; if (!('held' in s)) b.held = 0; Object.assign(b, rest); b._a = a; list.push(b); }
     w.life[d.room] = Object.assign(w.life[d.room] || {}, { t: w.t, n: 0, list }); if (Math.abs(w.t - d.t) > 1) w.t = d.t;
   };
   const got = {
+    ach(d) {
+      const a = g.ACH?.get(d.id);
+      if (!a || owned.includes(a.id)) return;
+      owned.push(a.id);
+      const item = a.gives && (H.outfitName ? H.outfitName(a.gives) + (a.gives.startsWith('suit_') ? ' suit' : '') : a.gives.replaceAll('_', ' '));
+      H.ui?.toast(`${a.name}${item ? ': the ' + item.toLowerCase() + ' is in your locker in Base Alpha' : ''}`, 6); H.sound?.power?.();
+    },
+    outfit(d) { outfit = d.outfit; },
     welcome(d) {
+      outfit = d.outfit || {}; owned = d.achievements || [];
       const w = W(), yu = d.you; revision = d.rev || 0; gen = 0; NT.id = d.id; NT.name = d.name; NT.col = d.col; NT.tint = NT.TINT[d.col]; if (w.seed !== d.seed || H.seed !== d.seed) H.world(d.seed); w.seed = d.seed; w.t = d.t;
       for (const k of ['flags', 'seen', 'floor', 'store', 'life', 'read']) { for (const j in w[k]) delete w[k][j]; } Object.assign(w.flags, d.flags); Object.assign(w.seen, d.seen); Object.assign(w.read, yu && yu.read || {});
       for (const k in base) delete base[k]; for (const k in pend) delete pend[k]; peers.clear(); d.players.forEach(peer);
