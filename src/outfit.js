@@ -43,25 +43,3 @@
   H.OUTFIT_SUITS = SUITS;
 })(window);
 
-// The locker in Base Alpha: one line per slot, and each click puts on the next thing you have for it. You are the mirror: your character is right there.
-(function (g) {
-  const H = g.HUM;
-  const NAME = { cone: 'Traffic cone', lampshade: 'Lampshade', hardhat: 'Hard hat', propeller: 'Propeller cap', santa: 'Santa hat', earmuffs: 'Earmuffs', flippers: 'Swim flippers', duck: 'Rubber duck', suit_orange: 'Orange', suit_white: 'White', suit_pink: 'Pink', suit_camo: 'Camo' };
-  const SLOT = { hat: 'Head', feet: 'Feet', kit: 'Shoulder', suit: 'Suit' }, NONE = { hat: 'Nothing', feet: 'Boots', kit: 'Nothing', suit: 'Yellow' };
-  H.outfitName = it => NAME[it] || it;
-  H.wardrobe = (again, say) => {
-    const A = g.ACH; if (!A || !H.net || !H.net.live || !H.outfit) return [['Look', () => say(['Your locker. What you have earned is kept with your account, so it opens when you play online.'])]];
-    const mine = H.outfit.mine(), owned = H.outfit.owned(), has = it => A.FREE.includes(it) || A.list.some(a => a.gives === it && owned.includes(a.id));
-    const v = Object.keys(SLOT).map(slot => {
-      const got = Object.keys(A.ITEMS).filter(it => A.ITEMS[it] === slot && has(it)), cur = mine[slot] || null;
-      return [`${SLOT[slot]}: ${cur ? NAME[cur] : NONE[slot]}${got.length ? '' : '  (locked)'}`, () => {
-        if (!got.length) { say(locked(slot)); return; }
-        const opts = [null, ...got], nx = opts[(opts.indexOf(cur) + 1) % opts.length], o = { ...mine }; if (nx) o[slot] = nx; else delete o[slot];
-        H.outfit.set(o); H.sound && H.sound.rattle && H.sound.rattle(); setTimeout(again, 260);
-      }];
-    });
-    const left = A.list.filter(a => a.gives && !owned.includes(a.id)); if (left.length) v.push(['What else is in here?', () => say(locked())]);
-    return v;
-    function locked(slot) { const l = A.list.filter(a => a.gives && !owned.includes(a.id) && (!slot || A.ITEMS[a.gives] === slot)); return l.length ? l.map(a => `${NAME[a.gives]}: ${a.line}`) : ['Nothing else in here. Yet.']; }
-  };
-})(window);

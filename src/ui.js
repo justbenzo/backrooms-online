@@ -93,9 +93,14 @@
       // two ways to answer something, with what each one risks. d: { key, title, opts: [[name, what it means, pick]], left, all, note }. Without opts: waiting. null puts it away
       deal(d) { deal = d && { ...d, sel: deal && deal.key === d.key ? deal.sel : -1 }; if (d) { menu = null; U.bag(false); } }, get dealOn() { return deal; },
       dealKey(c) { if (!deal || !deal.opts) return false; const k = { Digit1: 0, Digit2: 1 }[c]; if (k !== undefined) { const f = deal.opts[k][2]; f(); return true; } if (['ArrowLeft', 'KeyA'].includes(c)) deal.sel = 0; else if (['ArrowRight', 'KeyD'].includes(c)) deal.sel = 1; else if (['Enter', 'Space', 'KeyE'].includes(c)) { if (deal.sel >= 0) deal.opts[deal.sel][2](); } else return false; return true; },
-      bag(on, key) { bag.on = on ?? !bag.on; if (key) { bag.near = key; bag.off.near = 0; } if (!bag.on) { drag = press = null; menu = null; } },
+      bag(on, key) {
+        bag.on = on ?? !bag.on;
+        if (bag.on && key) { bag.from = key === 'floor' ? null : key; bag.near = key; bag.off.near = 0; }
+        if (!bag.on) { bag.from = null; bag.near = 'floor'; bag.off.near = 0; drag = press = lastRow = null; menu = null; }
+      },
+      get bagFrom() { return bag.from; },
       near: () => bag.near, mine: k => { bag.mine = k; },
-      close() { if (menu) { menu = null; return true; } if (bag.on) { U.bag(false); return true; } return false; },
+      close() { if (menu) { menu = null; return true; } if (H.closet && H.closet.on) { H.closet.close(); return true; } if (bag.on) { U.bag(false); return true; } return false; },
       // pointer: each returns true when the interface used it, so the world does not
       move(x, y) { if (x !== m.x || y !== m.y) stirred = 2; m = { x, y }; if (press && !drag && Math.hypot(x - press.x, y - press.y) > 4) drag = press; },
       over: () => !!(menu || drag || at(m)),
@@ -147,6 +152,7 @@
           if (listening) for (let i = 0; i < 3; i++) rect(x + 12 + i * 2, 20 - i * 2, 1, 2 + i * 2, TXT);
         }
         if (s.map) H.map.draw(U, s.map);
+        if (H.closet) H.closet.draw(U);
         if (bag.on) { const hs = H.holds(), w = Math.min(196, Math.floor((VW - 22) / 2)), rows = Math.max(4, Math.min(9, Math.floor((VH - 120) / 18), 1 + Math.max(sel('mine', hs).list.length, sel('near', hs).list.length))); if (!hs.near.some(h => h.key === bag.near)) { bag.near = 'floor'; } if (!hs.mine.some(h => h.key === bag.mine)) bag.mine = 'pockets'; panel('mine', hs, 8, 36, w, rows); panel('near', hs, VW - 8 - w, 36, w, rows); }
         if (s.stick) { const k = s.stick; c.globalAlpha = .5; for (let a = 0; a < 40; a++) rect(Math.round(k.x + Math.cos(a / 20 * Math.PI) * 26), Math.round(k.y + Math.sin(a / 20 * Math.PI) * 26), 2, 2, TXT); rect(Math.round(k.x + k.dx * 26) - 6, Math.round(k.y + k.dy * 26) - 6, 13, 13, TXT); c.globalAlpha = 1; }
         notice();

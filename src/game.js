@@ -19,6 +19,7 @@
 
   H.enter = (id, at, keep) => {
     const was = Q && W.room !== id && !live() ? D.leave(know(), id) : null; if (Q) R.unload(Q);
+    if (H.ui?.bagFrom) H.ui.bag(false);
     Q = H.compile(H.get(id)); R.load(Q); H.Q = Q; W.room = id; C.enter(Q); K.enter(Q); const m = W.me;
     const repaired = keep && C.relocate(Q, m);
     if (repaired) Object.assign(m, repaired);
@@ -45,6 +46,11 @@
   const blocked = (x, y, r) => N.hit(Q, x, y, r), move = (dx, dy) => N.step(Q, W.me, dx, dy);
   const face = (x, y) => { const dx = x - W.me.x, dy = y - W.me.y; if (Math.hypot(dx, dy) > .05) W.me.dir = N.dir(dx, dy); };
   const dist = (a, b = W.me) => Math.hypot(a.x - b.x, a.y - b.y), canUse = s => s && (s.pile ? dist(s.pile) < B.REACH : dist(s) < s.r + .45 && !(s.down && Math.abs(s.ride[0][2] - W.me.z) > 1));
+  const reach = new Set();
+  H.reachClose = (spot, close) => {                   // one shot; cancel when the panel closes on its own
+    const rule = { q: Q, spot, close }; reach.add(rule);
+    return () => reach.delete(rule);
+  };
 
   // ---- things lying on the floor
   const pile = () => W.floor[W.room];
@@ -128,7 +134,7 @@
     for (const r of [0, 1, 2, 3]) for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const s = w(sx + a * r, sy + b * r) >> 7; if (s) return Q.spots[s - 1]; }
     return null;
   }
-  function click(x, y, right) { if (pose) { up(); return; } const s = pick(x, y); if (right && !H.touch && (!s || !canUse(s))) { held = true; return; } if (!s) return; if (!canUse(s)) { H.ui.toast('Too far away'); return; } if (s.wardrobe && H.wardrobe) { face(s.mx ?? s.x, s.my ?? s.y); const open = () => H.ui.menu(label(s), H.wardrobe(open, say), x, y); open(); return; } if (right) H.ui.menu(label(s), verbs(s), x, y); else use(s); }
+  function click(x, y, right) { if (pose) { up(); return; } const s = pick(x, y); if (right && !H.touch && (!s || !canUse(s))) { held = true; return; } if (!s) return; if (!canUse(s)) { H.ui.toast('Too far away'); return; } if (s.wardrobe && H.closet) { face(s.mx ?? s.x, s.my ?? s.y); H.closet.open(s); if (H.closet.on) H.reachClose(s, H.closet.close); return; } if (right) H.ui.menu(label(s), verbs(s), x, y); else use(s); }
   const act = () => { if (pose || auto) up(); else if (talk) H.ui.next(); else if (C.state.carry?.raft) { const s = C.spot(); if (s) use(s); } else if (near) use(near); };
 
   // ---- the suitcase: set it down, climb in. It stays where it was put, and you come out there
@@ -237,6 +243,12 @@
   const vs = new Float32Array(H.MAXL);
 
   function tick(dt) {
+    advance(dt);
+    const from = H.ui.bagFrom;
+    if (from && !H.holds().near.some(h => h.key === from)) H.ui.bag(false);
+    for (const rule of [...reach]) if (reach.has(rule) && (rule.q !== Q || !canUse(rule.spot))) { reach.delete(rule); rule.close(); }
+  }
+  function advance(dt) {
     vt += dt; if (mode === 'open') { opening(dt); return; } if (intro && intro.left !== null) intro.tick(dt); if (paused) return;
     W.t += dt; const m = W.me; if (mode === 'menu') { const was = sign; sign += dt; if (was < 0 && sign >= 0 && H.sound) H.sound.power(); } else { W.play += dt; pan = Math.max(0, pan - dt / 1.9); idle += dt; }
     pw = Q.lights.map(power); if (Q.room.redshift) redden(dt); pw.forEach((v, i) => { slow[i] = (slow[i] ?? v) + (v - (slow[i] ?? v)) * Math.min(1, dt * 2.2); });
@@ -355,8 +367,16 @@
   H.save = save; H.load = load;
   const gift = () => { if (!W.gift) return; delete W.gift; drop({ i: 'torch', n: 1 }); drop({ i: 'battery', n: 2 }); lay(); };   // a save from before there were flashlights
   H.begin = anew => {
-    if (mode === 'open' || mode === 'play' && !anew) return; const menu = mode === 'menu'; mode = 'play'; paused = false; idle = 0;
-    if (anew && !(H.net && H.net.used) && (saved || !menu)) { for (const k in W) delete W[k]; Object.assign(W, fresh()); H.world(W.seed); H.enter(H.order[0]); tuck(); pan = 1; fade = 0; fading = { d: 1 }; } saved = true;
+    if (mode === 'open' || mode === 'play' && !anew || anew && (H.online || H.net?.used)) return;
+    if (anew) {
+      // Reboot through the offline start so room, co-op timers and UI all start fresh.
+      mode = 'menu'; paused = true;                   // pagehide must not save the old run
+      try { localStorage.removeItem(SAVE); } catch (e) { }
+      const next = new URL(location.href);
+      for (const k of ['room', 'at', 'seed']) next.searchParams.delete(k);
+      next.searchParams.set('offline', 'play'); location.replace(next.href); return;
+    }
+    mode = 'play'; paused = false; idle = 0; saved = true;
     wakeSound(); up(); H.ui && H.ui.title(Q.room.level, Q.room.name, true); save();
   };
 
@@ -472,6 +492,7 @@
     addEventListener('keydown', e => {
       if ($('#online-name').open || e.metaKey || e.ctrlKey || e.altKey) return; if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault(); if (e.repeat) return; const c = e.code;
       idle = 0; if (['ShiftLeft', 'ShiftRight'].includes(c) && mode !== 'play') return; if (mode === 'open') { H.touch = H.pad = false; if (intro.t !== null) { if (c === 'Space') hush('key'); } else if (['Space', 'Enter', 'NumpadEnter'].includes(c)) H.skip(); return; } if (mode === 'menu' || paused) { if (c === 'KeyN') H.sound && H.sound.mute(); else if (!H.front.key(c) && c === 'Escape' && paused) H.pause(false); return; } if (end) return;
+      if (mode === 'play' && H.closet && H.closet.key(c)) return;
       if (c === 'KeyV') { H.voice.hold(true); H.entityVoice.hold(true); return; } if (H.ui.dealKey(c)) return; if (c === 'KeyN') H.sound && H.sound.mute(); else if (c === 'KeyM') H.mapToggle(); else if (c === 'Tab' || c === 'KeyI') { if (!talk) H.ui.bag(); } else if (c === 'Escape') { if (talk) H.ui.next(); else if (mapOn) mapOn = false; else if (!H.ui.close()) H.pause(true); } else if (c === 'KeyF') H.torch(); else if (c === 'KeyT' && live()) { H.voice.hold(false); H.entityVoice.hold(false); keys.clear(); const s = prompt('Say something'); if (s) H.net.chat(s); } else if (c === 'KeyC') H.hide(); else if (['KeyE', 'Space', 'Enter'].includes(c)) act(); else keys.add(c);
     });
     addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space') loose('key'); if (e.code === 'KeyV') { H.voice.hold(false); H.entityVoice.hold(false); } }); const rest = () => { H.voice.hold(false); H.entityVoice.hold(false); held = false; loose(); keys.clear(); joy.x = joy.y = 0; joy.on = joy.at = null; }; addEventListener('blur', rest); document.addEventListener('visibilitychange', rest); addEventListener('contextmenu', e => e.preventDefault());

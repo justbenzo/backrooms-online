@@ -100,7 +100,8 @@
       const S = H.set, bar = k => ({ bar: S[k], left: () => { S[k] = Math.max(0, S[k] - 1); H.useSet(); }, right: () => { S[k] = Math.min(10, S[k] + 1); H.useSet(); }, go: () => { S[k] = (S[k] + 1) % 11; H.useSet(); } }), back = { t: 'Back', go: () => open('main') };
       if (page === 'settings') return [{ t: 'Music', ...bar('music') }, { t: 'Effects', ...bar('fx') }, { t: 'Skip the opening', val: S.skip ? 'Yes' : 'No', go: () => { S.skip = +!S.skip; H.useSet(); } }, ...(H.voice.available ? [{ t: 'Voice (hold V)', val: H.voice.enabled ? 'On' : 'Off', go: H.voice.toggle }] : []), ...(H.entityVoice?.available ? [{ t: 'Entities can hear and repeat you', val: H.entityVoice.enabled ? 'On' : 'Off', go: H.entityVoice.toggle }] : []), back];
       if (page === 'controls' || page === 'credits') return [back];
-      if (page === 'sure') return [{ t: 'Keep it', go: () => open('main') }, { t: 'Erase it and start again', go: () => { open('main'); H.begin(true); } }];
+      // Erase is offline-only. Online progress belongs to the account's character and session.
+      if (page === 'sure' && !H.online && !H.net?.used) return [{ t: 'Keep it', go: () => open('main') }, { t: 'Erase it and start again', go: () => { open('main'); H.begin(true); } }];
       const net = H.net, signed = net?.live;
       const controls = { t: 'Controls', go: () => open('controls') }, settings = { t: 'Settings', go: () => open('settings') }, credits = { t: 'Credits', go: () => open('credits') }, more = [controls, settings, credits];
       const roster = { t: `Online now: ${1 + (net?.roster().length || 0)}`, go: () => open('online') }, out = { t: 'Sign out', go: () => H.signOut() };
