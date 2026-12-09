@@ -12,7 +12,7 @@ const log = (...a) => QUIET || console.log(new Date().toTimeString().slice(0, 8)
 const brain = Brain.create({ log });
 
 // ---- the game's own files, loaded the way tools/check.js does. Rooms in index.html order, so H.order[0] is the same room as in the browser
-for (const f of ['core', 'materials', 'themes', 'props', 'compile', 'tubes', 'items', 'bag', 'rules', 'gen', 'gen37', 'path', 'coop', 'beings', 'voice-chat']) require(path.join(SRC, f + '.js'));
+for (const f of ['core', 'materials', 'themes', 'props', 'compile', 'tubes', 'items', 'bag', 'rules', 'gen', 'gen37', 'gen2', 'path', 'coop', 'beings', 'voice-chat']) require(path.join(SRC, f + '.js'));
 const listed = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/rooms\/([\w-]+)\.js/g)].map(m => m[1] + '.js');
 for (const f of new Set([...listed, ...fs.readdirSync(ROOMS).filter(f => f.endsWith('.js'))])) require(path.join(ROOMS, f));
 if (process.env.HUM_TEST_ROOMS && process.env.DATA_DIR && process.send && PORT === 0) {
