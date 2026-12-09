@@ -3,8 +3,28 @@ const Voice = require('../voice/voice');
 const FRAME = 1600, STEP = .1, AGE = 120, COOLDOWN = 90;
 
 module.exports = function entityVoice({ players, now, hear, forget, suggest, present, near, send,
-  local = process.env.HUM_LLM_ON === '1', stt = local } = {}) {
-  const v = Voice.create({ stt, llm: local && { url: 'http://127.0.0.1:11434' }, tts: local });
+  local = process.env.HUM_LLM_ON === '1', brain, stt } = {}) {
+  function remoteHear(pcm, { signal, timeout } = {}) {
+    if (!brain.connected) return Promise.resolve(null);
+    const buf = Buffer.alloc(pcm.length * 2);
+    for (let i = 0; i < pcm.length; i++) buf.writeInt16LE(pcm[i], i * 2);
+    return brain.call('hear', { pcm: buf.toString('base64'), timeout }, { signal, timeout });
+  }
+  const llm = local ? { url: 'http://127.0.0.1:11434' } : brain && {
+    pick: async opts => await brain.call('pick', {}, opts) || { model: null, why: 'brain unavailable' },
+    ask: ({ signal, url, ...a }) => brain.call('ask', a, { signal })
+  };
+  const tts = local || brain && {
+    async voice(want, opts) {
+      const voices = await brain.call('voices', {}, opts);
+      return want.find(v => voices?.includes(v)) || null;
+    },
+    async say(text, { signal, ...opts }) {
+      const wav = await brain.call('say', { text, ...opts }, { signal });
+      return wav ? Buffer.from(wav, 'base64') : null;
+    }
+  };
+  const v = Voice.create({ stt: stt === undefined ? local || (brain ? remoteHear : false) : stt, llm: llm ?? false, tts: tts ?? false });
   const inputs = new Map(), plans = new WeakMap(), suits = new Map(), cooldowns = new Map();
   const account = p => p.key ?? p.name;
   let pending = new AbortController();
@@ -57,7 +77,7 @@ module.exports = function entityVoice({ players, now, hear, forget, suggest, pre
 
   function tick(b, room, ctx) {
     if (b.mode === 'gone' || b.lost) return;
-    const time = now(), planDue = local && time >= (plans.get(b) ?? 0);
+    const time = now(), ai = local || brain?.connected, planDue = ai && time >= (plans.get(b) ?? 0);
     const echoDue = b.k === 'stealer' && !cooldowns.has(room);
     if (!planDue && !echoDue) return;
     const at = { room, x: b.x, y: b.y }, signal = pending.signal;
@@ -76,7 +96,7 @@ module.exports = function entityVoice({ players, now, hear, forget, suggest, pre
     if (!echo) return;
     cooldowns.set(room, time + COOLDOWN);
     let playback = { wav: Voice.wav.write(echo.pcm).toString('base64'), fx: echo.fx };
-    if (local && !b.wears) {
+    if (ai && !b.wears) {
       const drop = () => { playback = null; };
       signal.addEventListener('abort', drop, { once: true });
       v.speak(request).then(line => {

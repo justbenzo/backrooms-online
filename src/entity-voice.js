@@ -148,6 +148,7 @@
       if (!enabled) stopCapture();
       try { g.localStorage.setItem(KEEP, enabled ? '1' : '0'); } catch { }
       if (net.live) sendOpt();
+      if (enabled) H.ui?.toast('Your voice goes to the game server, and may be turned into text there');   // where it goes, said once each time it is turned on
     },
     update(playing, q, me) {
       listener = playing && net.live && net.room ? { room: net.room, x: me.x, y: me.y } : null;

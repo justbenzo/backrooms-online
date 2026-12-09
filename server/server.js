@@ -3,12 +3,13 @@
 // Serves the hum/ folder over HTTP and a WebSocket at /ws. Node built-ins only, so nothing to install.
 // The world (seed, flags, floors, containers, entities) lives here; each browser owns its own walking and pockets.
 // Messages are JSON arrays: [type, data]. See hum/net/INTEGRATION.md for the list.
-const createEntityVoice = require('./entity-voice');
+const createEntityVoice = require('./entity-voice'), Brain = require('./brain');
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const ROOT = path.join(__dirname, '..'), SRC = path.join(ROOT, 'src'), ROOMS = path.join(ROOT, 'rooms');
 const argv = process.argv.slice(2); let PORT = Number(process.env.PORT ?? 8080), SEED = null; const QUIET = argv.includes('--quiet');
 for (let k = 0; k < argv.length; k++) { if (argv[k] === '--seed') SEED = +argv[++k] >>> 0; else if (/^\d+$/.test(argv[k])) PORT = +argv[k]; }
 const log = (...a) => QUIET || console.log(new Date().toTimeString().slice(0, 8), ...a);
+const brain = Brain.create({ log });
 
 // ---- the game's own files, loaded the way tools/check.js does. Rooms in index.html order, so H.order[0] is the same room as in the browser
 for (const f of ['core', 'materials', 'themes', 'props', 'compile', 'tubes', 'items', 'bag', 'rules', 'gen', 'gen37', 'path', 'coop', 'beings', 'voice-chat']) require(path.join(SRC, f + '.js'));
@@ -149,7 +150,7 @@ const tickCoop = (id, dt, broadcast) => {
 };
 
 const entityVoice = createEntityVoice({
-  players: P, now: () => process.uptime(),
+  players: P, brain, now: () => process.uptime(),
   hear(p, e) {
     const list = W.life[p.room]?.list || [];
     if (e.kind === 'quiet') {
@@ -409,14 +410,14 @@ process.on('SIGINT', quit); process.on('SIGTERM', quit); process.on('exit', () =
 
 // ---- WebSocket, RFC 6455, just enough: text and binary frames, fragments, ping, close
 const frame = (op, buf) => { const n = buf.length, h = Buffer.alloc(n < 126 ? 2 : n < 65536 ? 4 : 10); h[0] = 0x80 | op; if (n < 126) h[1] = n; else if (n < 65536) { h[1] = 126; h.writeUInt16BE(n, 2); } else { h[1] = 127; h.writeBigUInt64BE(BigInt(n), 2); } return Buffer.concat([h, buf]); };
-function socket(sock, got, gone) {
+function socket(sock, got, gone, limit = 1 << 20, head) {
   let acc = Buffer.alloc(0), parts = [], size = 0, kind = 0;
-  sock.on('data', d => {
+  const data = d => {
     acc = Buffer.concat([acc, d]);
     while (acc.length >= 2) {
       const fin = acc[0] & 0x80, op = acc[0] & 15, mk = acc[1] & 0x80; let n = acc[1] & 127, o = 2;
       if (n === 126) { if (acc.length < 4) return; n = acc.readUInt16BE(2); o = 4; } else if (n === 127) { if (acc.length < 10) return; n = Number(acc.readBigUInt64BE(2)); o = 10; }
-      if (!mk || n > 1 << 20) return sock.destroy(); if (acc.length < o + 4 + n) return;
+      if (!mk || n > limit) return sock.destroy(); if (acc.length < o + 4 + n) return;
       const m = acc.subarray(o, o + 4), p = Buffer.from(acc.subarray(o + 4, o + 4 + n)); for (let i = 0; i < n; i++) p[i] ^= m[i & 3]; acc = acc.subarray(o + 4 + n);
       if (op === 8) { sock.end(frame(8, p.subarray(0, 2))); return; } if (op === 9) { sock.write(frame(10, p)); continue; } if (op === 10) continue;
       if (op === 1 || op === 2) {
@@ -424,15 +425,17 @@ function socket(sock, got, gone) {
         kind = op;
       } else if (op !== 0 || !kind) return sock.destroy();
       parts.push(p); size += n;
-      if (size > (kind === 2 ? 3205 : 1 << 20)) return sock.destroy();
+      if (size > (kind === 2 ? 3205 : limit)) return sock.destroy();
       if (fin) {
         const buf = Buffer.concat(parts, size), binary = kind === 2;
         parts = []; size = kind = 0;
         got(binary ? buf : buf.toString());
+        if (sock.destroyed) return;
       }
     }
-  });
-  sock.on('close', gone); sock.on('error', () => sock.destroy());
+  };
+  sock.on('data', data); sock.on('close', gone); sock.on('error', () => sock.destroy());
+  if (head?.length) data(head);
 }
 
 // ---- HTTP: the game files and /status
@@ -440,7 +443,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const srv = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x'), p = decodeURIComponent(u.pathname);
   if (p === '/' || p === '/join') { res.writeHead(302, { location: '/index.html' + u.search }); return res.end(); }
-  if (p === '/status') { res.writeHead(200, { 'content-type': MIME['.json'] }); return res.end(JSON.stringify({ seed: W.seed, t: r2(W.t), players: [...P.values()].filter(o => o.name).map(pub) })); }
+  if (p === '/status') { res.writeHead(200, { 'content-type': MIME['.json'] }); return res.end(JSON.stringify({ seed: W.seed, t: r2(W.t), brain: brain.connected, players: [...P.values()].filter(o => o.name).map(pub) })); }
   const f = path.normalize(path.join(ROOT, p)); if (path.dirname(f) === DATA && /^world-\d+\.json(?:\.tmp)?$/.test(path.basename(f)) || !f.startsWith(ROOT + path.sep) || /[\\/]\.|[\\/]server[\\/]/.test(f.slice(ROOT.length))) { res.writeHead(404); return res.end(); }
   fs.stat(f, (e, st) => {
     if (e || !st.isFile()) { res.writeHead(404); return res.end('not found'); }
@@ -450,10 +453,13 @@ const srv = http.createServer((req, res) => {
   });
 });
 let sid = 0;
-srv.on('upgrade', (req, sock) => {
-  const key = req.headers['sec-websocket-key']; if (new URL(req.url, 'http://x').pathname !== '/ws' || !key) return sock.destroy();
+srv.on('upgrade', (req, sock, head) => {
+  const pth = new URL(req.url, 'http://x').pathname, key = req.headers['sec-websocket-key'];
+  if (!key || (pth !== '/ws' && (pth !== '/brain' || !brain.enabled))) return sock.destroy();
   sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64')}\r\n\r\n`);
-  sock.setNoDelay(true); const p = { id: ++sid, sock, ip: process.env.FLY_APP_NAME ? req.headers['fly-client-ip'] || sock.remoteAddress : sock.remoteAddress };
+  sock.setNoDelay(true);
+  if (pth === '/brain') return socket(sock, brain.attach(sock, m => sock.write(frame(1, Buffer.from(JSON.stringify(m))))), () => {}, Brain.LIMIT, head);
+  const p = { id: ++sid, sock, ip: process.env.FLY_APP_NAME ? req.headers['fly-client-ip'] || sock.remoteAddress : sock.remoteAddress };
   const deadline = setTimeout(() => { if (!p.name) sock.destroy(); }, 10000);
   socket(sock, s => {
     if (Buffer.isBuffer(s)) {
@@ -468,7 +474,7 @@ srv.on('upgrade', (req, sock) => {
     Promise.resolve().then(() => { if (!sock.destroyed && (m[0] === 'hello' || P.get(p.id) === p)) return on[m[0]](p, m[1]); })
       .catch(e => { console.error(m[0], e); sock.destroy(); });
   },
-    () => { clearTimeout(deadline); if (!P.has(p.id) || P.get(p.id) !== p) return; depart(p); P.delete(p.id); entityVoice.leave(p); if (p.name) { all('leave', { id: p.id }); log(`${p.name} left (${P.size} here)`); try { save(); } catch (e) { console.error(e); } } });
+    () => { clearTimeout(deadline); if (!P.has(p.id) || P.get(p.id) !== p) return; depart(p); P.delete(p.id); entityVoice.leave(p); if (p.name) { all('leave', { id: p.id }); log(`${p.name} left (${P.size} here)`); try { save(); } catch (e) { console.error(e); } } }, undefined, head);
 });
 srv.listen(PORT, () => {
   const ips = Object.values(require('os').networkInterfaces()).flat().filter(a => a && a.family === 'IPv4' && !a.internal).map(a => a.address);
