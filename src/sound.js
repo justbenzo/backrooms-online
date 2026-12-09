@@ -15,7 +15,7 @@
   };
   H.Sound = () => {
     let side = 1, hiss = null, seaG, subG;
-    const TRACKS = { 'a-comforting-enclosure': .42, 'the-water-holds-memories': .42, 'dont-believe-the-grass': .70, 'beware-the-sand': .66, ballroom: .55, emptyness: .22, 'the-real-backrooms': .195 };   // evens out how loud they were recorded. Level 0's stays 10 dB under the rest, so that the hum and your own steps are on top
+    const TRACKS = { 'a-comforting-enclosure': .42, 'the-water-holds-memories': .42, 'dont-believe-the-grass': .70, 'beware-the-sand': .66, ballroom: .55, emptyness: .22, 'endless-ocean-call': .163, 'the-real-backrooms': .195 };   // evens out how loud they were recorded. Level 0's stays 10 dB under the rest, so that the hum and your own steps are on top
     const tape = {}, vol = { music: 1, fx: 1 }; let track = null, live = false, dreadG, span = .5;      // span: how long one track takes to become the next
     const seek = q => { if (q.from === undefined || !q.e.readyState) return; try { q.e.currentTime = Math.min(q.from, q.e.duration || q.from); } catch (e) { } q.from = undefined; };
     const load = name => {
@@ -23,9 +23,9 @@
       q.e.addEventListener('loadedmetadata', () => seek(q)); q.e.src = `assets/music/${name}.mp3`; return q;
     };
     const run = e => { const p = e.play(); p && p.catch(() => { }); };
-    const play = (name, from) => {
+    const play = (name, from, rate = 1) => {             // rate below 1 is slower and lower, like a tape running down
       if (track && track !== name) tape[track].from = undefined;
-      track = name || null; if (!track) return; const q = load(track); if (from !== undefined && q.cued !== from) { q.from = from; seek(q); } q.cued = undefined;
+      track = name || null; if (!track) return; const q = load(track); q.e.preservesPitch = q.e.webkitPreservesPitch = false; q.e.playbackRate = rate; if (from !== undefined && q.cued !== from) { q.from = from; seek(q); } q.cued = undefined;
       if (live && !H.muted && !document.hidden && vol.music && q.e.paused) run(q.e);
     };
     let last = 0; const mix = () => { const now = performance.now(), still = H.muted || document.hidden, step = Math.min(.12, (now - last) / 1000) / (still ? .15 : span); last = now; for (const k in tape) { const q = tape[k], to = k === track && !still && q.from === undefined ? 1 : 0; q.v += Math.max(-step, Math.min(step, to - q.v)); if (q.v < 1e-6) q.v = 0; q.e.volume = Math.min(1, TRACKS[k] * vol.music) * Math.sin(q.v * q.v * (3 - 2 * q.v) * Math.PI / 2); if (!to && q.v <= 0 && !q.e.paused && !(k === track && q.from !== undefined)) q.e.pause(); else if (to && q.e.paused) run(q.e); } };   // a paused track picks up where it left off
@@ -43,7 +43,7 @@
         dreadG = a.createGain(); dreadG.gain.value = 0; const bn = a.createBufferSource(), bf = a.createBiquadFilter(), bl = a.createOscillator(), bg = a.createGain(), bv = a.createGain(); bn.buffer = hiss; bn.loop = true; bf.type = 'bandpass'; bf.frequency.value = 1150; bf.Q.value = 1.6; bv.gain.value = .10; bl.frequency.value = .38; bg.gain.value = .09; bl.connect(bg); bg.connect(bv.gain); bl.start(); bn.connect(bf); bf.connect(bv); bv.connect(dreadG); bn.start(); for (const [f, v] of [[58, .5], [61.6, .45], [174, .05], [184.5, .05]]) { const o = a.createOscillator(), k = a.createGain(); o.frequency.value = f; k.gain.value = v; o.connect(k); k.connect(dreadG); o.start(); } dreadG.connect(out);
         S.room(th, nl, track, undefined, span); setInterval(() => { if (th && th.wet && !document.hidden && Math.random() < .55) S.drop(); }, 1500);
       },
-      room(t, n, tr, from, over = .5) { th = t; nl = n; span = over; play(tr, from); if (a) { const k = over * .28; seaG.gain.setTargetAtTime(t?.sea ? .16 : 0, a.currentTime, k); humG.gain.setTargetAtTime(!t || t.quiet ? 0 : t.wet ? .006 : .012 + Math.min(n, 10) * .0014, a.currentTime, k); wet.gain.setTargetAtTime(t?.echo ?? .05, a.currentTime, k); } },
+      room(t, n, tr, from, over = .5, rate) { th = t; nl = n; span = over; play(tr, from, rate); if (a) { const k = over * .28; seaG.gain.setTargetAtTime(t?.sea ? .16 : 0, a.currentTime, k); humG.gain.setTargetAtTime(!t || t.quiet ? 0 : t.wet ? .006 : .012 + Math.min(n, 10) * .0014, a.currentTime, k); wet.gain.setTargetAtTime(t?.echo ?? .05, a.currentTime, k); } },
       hit(dur, freq, q, v, type = 'lowpass', curve = x => Math.pow(1 - x, 3)) { if (!a) return; const s = a.createBufferSource(), f = a.createBiquadFilter(), k = a.createGain(); s.buffer = noise(dur, curve); f.type = type; f.frequency.value = freq * (.9 + Math.random() * .2); f.Q.value = q; k.gain.value = v; s.connect(f); f.connect(k); k.connect(dry); s.start(); },
       // A step is heel, then toe, then whatever the floor does about it. Every layer fades in: an instant start is what makes a step sound sharp.
       // layer: [delay, fade in, length, filter, frequency, Q, loudness, frequency at the end]

@@ -6,10 +6,10 @@
   const wink = (t, i) => H.hash(Math.floor(t * 22), i, 5);
   // from: optional music offset in seconds. look: [x, y] on the floor the camera crosses from and to. act(s, u, t, q) changes the frame: u runs 0 to 1, t in seconds
   const SHOTS = [
-    { room: 'grass-house', from: 207, len: 4.1, look: [[8.6, 7.6], [9.4, 7.0]], edit: r => ({ ...r, id: 'grass-opening', props: r.props.map(p => p[0] === 'swing' ? [p[0], p[1], p[2], { ...p[3], bare: 1 }] : p) }), act(s, u, t, q) {   // a swing, going by itself
+    { room: 'grass-house', from: 252, rate: .8, len: 4.1, look: [[8.6, 7.6], [9.4, 7.0]], edit: r => ({ ...r, id: 'grass-opening', props: r.props.map(p => p[0] === 'swing' ? [p[0], p[1], p[2], { ...p[3], bare: 1 }] : p) }), act(s, u, t, q) {   // a swing, going by itself
       const n = g.LOOKS.swing.idle[1], k = Math.round((Math.sin(t * 2.5 + .6) * .5 + .5) * (n - 1)); for (const x of [.9, 2.35]) if (x < 1) s.folk.push({ look: 'swing', x: 8.4 + x, y: 7.16, z: Math.max(0, N.floor(q, 9, 7.2)), cell: [k, 0] });
     } },
-    { room: 'l1-bay', from: 140, len: 6.0, look: [[7.6, 6.6], [9.2, 7.2]], act(s, u, t, q) {                    // Level 1 goes out, and something is left where each light was
+    { room: 'l1-bay', from: 0, len: 6.0, look: [[7.6, 6.6], [9.2, 7.2]], act(s, u, t, q) {                    // Level 1 goes out, and something is left where each light was
       const strips = q.lights.map((l, i) => i).filter(i => q.lights[i].kind !== 'glow').sort((a, b) => (q.lights[b].x - q.lights[b].y * .3) - (q.lights[a].x - q.lights[a].y * .3)), off = {}; strips.forEach((i, k) => { off[i] = 1.0 + k * .56; });
       s.pw = q.lights.map((l, i) => !(i in off) ? .7 : t > off[i] ? 0 : t > off[i] - .24 ? (wink(t, i) < .5 ? .2 : .9) : 1); const on = s.pw.reduce((a, b) => a + b, 0) / s.pw.length; s.amb = q.th.amb.map(c => c * (.10 + .9 * on));
       strips.forEach((i, k) => { const l = q.lights[i], a = Math.min(1, Math.max(0, (t - off[i] - .35) * 2.2)); if (a > 0) s.folk.push({ look: 'smiler', x: (PUT[i] || [l.x])[0], y: (PUT[i] || [0, l.y])[1], z: .1 + (k % 3) * .16, cell: [(t * 3 + k * 5) % 11 < .35 ? 3 : t > 5.0 ? Math.min(6, 4 + Math.floor((t - 5.0) * 8)) : 0, 0], a, glow: 1 }); });
@@ -31,14 +31,14 @@
   H.Intro = R => {
     // t: seconds since the click, null before it. cut: when the first room opens, null until the children are done. lead(over): set by the game, starts the menu's music
     const I = { on: false, lead: null, get shown() { return shown; }, t: null, cut: null, ready: 0, bars: 0, SHOTS, get HOME() { return I.cut === null ? Infinity : I.cut + ALL; } }, smooth = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
-    let play = null, toys = null, ground, clock = 0, shown = 0, out = null, heard = -2;
+    let early = 0, play = null, toys = null, ground, clock = 0, shown = 0, out = null, heard = -2;
     const build = s => { if (s.q) return false; const r = s.isle ? H.isle() : H.get(s.room), q = H.compile(s.edit ? s.edit(r) : r); R.load(q); s.q = q; return true; };
     I.prepare = () => { const s = SHOTS.find(s => !s.q); if (!s) return false; build(s); if (H.sound) H.sound.ready(s.q.room.music || s.q.th.music); I.ready++; return true; };
     I.open = async () => {                             // the start screen. Everything is built before it fades in, so nothing stalls once the children are moving
       I.on = true; if (H.sound) H.sound.cue(SONG.music, SONG.from); build(ISLE); const q = ISLE.q; ground = (x, y) => Math.max(0, N.floor(q, x, y));
       const { WORD, SIZE } = H.Play, draw = await H.toys(R, H.blockSet([...WORD], SIZE)); if (!I.on) return; play = H.Play(ground, H.TEST ? 7 : 7 + Math.floor(Math.random() * 5)); toys = draw;
     };
-    I.go = () => { if (I.t !== null) return; I.t = 0; if (play) play.spell(); if (H.sound) H.sound.room(null, 0, SONG.music, SONG.from, 1); };
+    I.go = () => { if (I.t !== null) return; I.t = 0; if (play) play.spell(); if (H.sound) H.sound.room(null, 0, SONG.music, H.sound.playing === SONG.music ? undefined : SONG.from, 1); };      // in the desktop app it is already playing: carry on
     // what is on the screen: [shot, its own seconds, how far the eye is open]
     I.now = () => {
       if (I.cut === null || I.t < I.cut) return [ISLE, 0, I.cut === null ? 1 : smooth((I.cut - I.t) / SINK)]; let k = 0, s = I.cut; while (k < SHOTS.length - 1 && I.t >= s + SHOTS[k].len) s += SHOTS[k++].len;
@@ -48,13 +48,13 @@
     const music = () => {
       if (heard < -1 && I.t >= I.cut - SINK) { heard = -1; H.sound.room(null, 0, null, undefined, SINK); } let n = -1, s = I.cut; while (n < SHOTS.length && I.t >= s - (n < 0 ? RISE : BLEND / 2)) { n++; s += n < SHOTS.length ? SHOTS[n].len : 0; }
       const tr = i => SHOTS[i].q.room.music || SHOTS[i].q.th.music; if (n + 1 < SHOTS.length && SHOTS[n + 1].q) H.sound.cue(tr(n + 1), SHOTS[n + 1].from); if (n < 0 || n === heard) return; heard = n;
-      if (n < SHOTS.length) { build(SHOTS[n]); H.sound.room(SHOTS[n].q.th, SHOTS[n].q.lights.length, tr(n), SHOTS[n].from, n ? BLEND : RISE + 1.3); } else if (I.lead) I.lead(BLEND);
+      if (n < SHOTS.length) { build(SHOTS[n]); H.sound.room(SHOTS[n].q.th, SHOTS[n].q.lights.length, tr(n), SHOTS[n].from, n ? BLEND : RISE + 1.3, SHOTS[n].rate); } else if (I.lead) I.lead(BLEND);
     };
     I.tick = dt => {
       if (!I.on && !out) return; clock += dt; if (toys && !out && (I.t !== null || !SHOTS.some(s => !s.q))) shown += dt;
       if (play && (I.t === null || I.cut === null || I.t < I.cut)) { const ev = play.run(dt), [, , v] = I.now(); if (I.t !== null && I.on && H.sound) for (const [k, l, x] of ev) H.sound.toy(k, l * v, x / 8.5 - 1); }
       if (out) { if ((out.t += dt) >= out.len) { out = null; drop(); } return; }
-      if (I.t === null) { if (toys) I.prepare(); return; }      // the children play until somebody clicks
+      if (I.t === null) { if (toys) I.prepare(); if (toys && !early && shown > 1 && g.desktop?.desktop && H.sound) { early = 1; H.sound.start(); H.useSet && H.useSet(); H.sound.room(null, 0, SONG.music, SONG.from - 30, 3); } return; }      // the app may play sound before a click, a browser may not      // the children play until somebody clicks
       I.t += dt; if (!SHOTS.at(-1).q) I.prepare(); if (play && play.asked === null) play.spell();
       if (I.cut === null && play && play.S.done !== null) I.cut = I.t + STAND + CROP + SINK; else if (I.cut === null && (play && play.began !== null ? play.S.t - play.began > 14 : I.t > (play ? 60 : 14))) I.cut = I.t + CROP + SINK;
       // the picture narrows on the island only as far as the letters on the wall, and the rest of the way once it is dark

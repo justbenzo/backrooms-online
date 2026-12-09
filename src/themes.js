@@ -26,7 +26,7 @@
   // Level 1: warehouse concrete, standing water, light that comes and goes
   const CON = R('20232e 3b414d 636a70 8f938e c0bfb0');
   T.bay = { ...base, wallH: 3.8, wall: M.cast(CON, { band: 22, bandRamp: R('4a3a16 7d6420 b4922e dcbf55 f2e39a'), t: .62 }), floor: M.concrete(R('171a24 2d323e 4d545c 777d7c a9aa9f')),
-    cutRamp: R('0c0d13 1c1f29'), amb: [.066, .076, .100], light: [.92, 1.0, .90], step: 'concrete', echo: .42, music: 'emptyness', view: .74, fails: .55, risk: 1, void: [5, 6, 9], shell: 1 };
+    cutRamp: R('0c0d13 1c1f29'), amb: [.066, .076, .100], light: [.92, 1.0, .90], step: 'concrete', echo: .42, music: 'endless-ocean-call', view: .74, fails: .55, risk: 1, void: [5, 6, 9], shell: 1 };
 
   // Level 2: brick service tunnels, hot, lit like an oven
   T.tunnel = { ...base, wallH: 3.2, wall: M.brick(R('2a1418 54271f 85422a b4683c dc9a5e'), R('1c161c 3a2e30 5c4a44 84705f a89680'), { odd: R('1b1820 332c34 514650 746670 988a8c') }), floor: M.concrete(R('1a1517 33292a 54443f 7a6657 a38d74'), { wet: .665, s: 71, t: .52 }),
