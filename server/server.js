@@ -245,7 +245,8 @@ const on = {
       save();
     }
     if (!rec.room || !rec.me) {
-      const start = process.env.HUM_START, room = rec.room && lay(rec.room) ? rec.room : start && lay(start) ? start : H.order[0];      // HUM_START: where new players wake, for trying a level
+      const start = process.env.HUM_START || (process.env.HUM_SESSION ? 'l1-outpost' : null),      // a session gathers in Base Alpha
+        room = rec.room && lay(rec.room) ? rec.room : start && lay(start) ? start : H.order[0];      // HUM_START: where new players wake, for trying a level
       const occupied = [...P.values()].map(o => o.room === room ? o : o.rest?.room === room ? o.rest : null).filter(o => o && o.x !== undefined);
       p.rest = { ...rest(lay(room), occupied), room };
     }

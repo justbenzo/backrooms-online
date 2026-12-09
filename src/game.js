@@ -177,9 +177,21 @@
     const s = flick[i] || (flick[i] = { v: 1, n: 0 }), t = vt;
     if (l.mode === 'steady') return 1 + .015 * Math.sin(t * 31 + i * 5);
     if (l.mode === 'pulse') return .75 + .25 * Math.sin(t * .9 + i);
+    if (l.mode === 'glint') return glint(i, t);
     if (l.mode === 'sway') return .86 + .14 * Math.sin(t * .7 + i * 2);
     if (t > s.n) { const bad = l.mode === 'dying'; if (s.v > .5) { s.v = H.hash(t * 60, i) < .5 ? .12 : .45; s.n = t + .03 + Math.random() * .09; } else { s.v = 1; s.n = t + (Math.random() < .4 ? .05 : bad ? .4 : 2.5) + Math.random() * (bad ? 1.2 : 6); if (bad && Math.random() < .3) { s.v = .05; s.n = t + .5 + Math.random() * 1.4; } } }
     return s.v;
+  }
+  // glints: a room's `glints` lists moments in its music, each leaning left or right. Each moment lights the glint lamp on that side of the screen,
+  // a quick flash that fades, so the room glistens with the track. Keeps the track's own time while it plays, and the clock's when it does not
+  H.glint = (i, t) => glint(i, t);      // for tools
+  function glint(i, vt) {
+    const G = Q.room.glints; if (!G) return 0;
+    if (!Q.gl) { const ids = Q.lights.map((l, k) => l.mode === 'glint' ? k : -1).filter(k => k >= 0), sx = k => Q.lights[k].x - Q.lights[k].y, lo = Math.min(...ids.map(sx)), hi = Math.max(...ids.map(sx)); let last = -1;
+      Q.gl = G.at.map(([, pan], n) => { const want = lo + (Math.max(-1, Math.min(1, pan * 2.2)) + 1) / 2 * (hi - lo), by = ids.filter(k => k !== last).sort((a, b) => Math.abs(sx(a) - want) + H.hash(n, a, 3) * (hi - lo) * .35 - Math.abs(sx(b) - want) - H.hash(n, b, 3) * (hi - lo) * .35); return last = by[0]; }); }
+    const now = H.sound?.at(Q.room.music) ?? vt % G.len; let v = 0;
+    G.at.forEach(([t0], n) => { if (Q.gl[n] !== i) return; const d = (now - t0 + G.len) % G.len; if (d < 2) v = Math.max(v, d < .12 ? d / .12 : Math.exp(-(d - .12) / .45)); });
+    return v;
   }
   // the Hub's lights sometimes turn red together for a while. From the clock, so everyone sees it at once
   const redden = dt => { const n = Math.floor(W.t / 50), f = W.t / 50 - n, on = H.hash(n, 7, W.seed ^ 5) < .2 && f > .35 && f < .75; Q.red = (Q.red || 0) + ((on ? 1 : 0) - (Q.red || 0)) * Math.min(1, dt * .9); for (const l of Q.lights) if (l.kind === 'strip') { l.c0 = l.c0 || l.c; l.c = l.c0.map((v, j) => v + ([1, .16, .10][j] - v) * Q.red); } };

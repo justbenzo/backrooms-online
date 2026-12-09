@@ -15,7 +15,7 @@
   };
   H.Sound = () => {
     let side = 1, hiss = null, seaG, subG;
-    const TRACKS = { 'a-comforting-enclosure': .42, 'the-water-holds-memories': .42, 'dont-believe-the-grass': .70, 'beware-the-sand': .66, ballroom: .55, emptyness: .22, 'endless-ocean-call': .163, 'the-real-backrooms': .195 };   // evens out how loud they were recorded. Level 0's stays 10 dB under the rest, so that the hum and your own steps are on top
+    const TRACKS = { 'a-comforting-enclosure': .42, 'the-water-holds-memories': .42, 'dont-believe-the-grass': .70, 'beware-the-sand': .66, ballroom: .55, emptyness: .22, 'endless-ocean-call': .163, 'ambient-chaos': .2, 'the-real-backrooms': .195 };   // evens out how loud they were recorded. Level 0's stays 10 dB under the rest, so that the hum and your own steps are on top
     const tape = {}, vol = { music: 1, fx: 1 }; let track = null, live = false, dreadG, span = .5;      // span: how long one track takes to become the next
     const seek = q => { if (q.from === undefined || !q.e.readyState) return; try { q.e.currentTime = Math.min(q.from, q.e.duration || q.from); } catch (e) { } q.from = undefined; };
     const load = name => {
@@ -81,6 +81,7 @@
         if (wake) { S.start(); if (a?.state === 'suspended') a.resume().catch(() => {}); }
         return a && { context: a, output: out };
       },
+      at(name) { const q = tape[name]; return q && q.v > 0 && !q.e.paused ? q.e.currentTime : null; },      // where a playing track is, in seconds, for things that keep time with it
       get awake() { return !!a && a.state === 'running'; }, get playing() { return track; },
       deep(v) { if (subG) subG.gain.setTargetAtTime(v * .42, a.currentTime, .5); },
       drop() { if (!a) return; const o = a.createOscillator(), k = a.createGain(), t = a.currentTime, f = 900 + Math.random() * 900; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.7, t + .05); k.gain.setValueAtTime(.0001, t); k.gain.exponentialRampToValueAtTime(.05, t + .008); k.gain.exponentialRampToValueAtTime(.0001, t + .12); o.connect(k); k.connect(dry); o.start(t); o.stop(t + .15); },
