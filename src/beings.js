@@ -11,7 +11,7 @@
     if (event.kind === 'quiet') {
       for (const b of list) if (b.k === 'smiler' && voices.get(b)?.source === speaker.id) voices.delete(b);
     } else if (event.kind === 'loud') {
-      const b = list.filter(b => b.k === 'smiler' && b.mode !== 'gone' && !b.lost)
+      const b = list.filter(b => b.k === 'smiler' && b.mode !== 'gone' && !b.lost && !b.staged)
         .sort((a, b) => apart(a, speaker) - apart(b, speaker))[0];
       if (b) voices.set(b, { source: speaker.id, x: speaker.x, y: speaker.y, until: t + 9 });
     } else if (event.kind === 'word') {
@@ -36,7 +36,12 @@
   }
   D.voiceTarget = (b, t) => b.wears ? voiceCue(b, t)?.target : undefined;
 
+  D.sceneLight = (q, i, flags) => {
+    const prefix = 'scene-light:' + q.id + ':', group = q.room.lights?.[i]?.[3]?.group;
+    return flags[prefix + q.lights[i].id] || group && flags[prefix + group] ? .18 : 1;
+  };
   D.KINDS = {
+    guide: { name: 'Guide', levels: {}, look: 'hazmat' },
     // Entity 3. From the wiki: teeth and white eyes in the dark; comes to light; attacks if you run or make noise; eye contact holds it
     smiler: { name: 'Smiler', source: 'entity-3', levels: { 'LEVEL 1': .55, 'LEVEL 2': .50 }, look: 'smiler', glow: 1, creep: 1.5, rush: 4.5, touch: .75, dark: .15,
       place: (q, c, from) => c.lit(...from) < .15,
@@ -88,11 +93,11 @@
 
   // ---- who is in a room. c: { W, q, t, me, lit, rand }
   D.enter = c => {
-    const W = c.W, id = W.room, n = Math.floor(W.t / SHIFT), L = W.life[id], lv = c.q.room.level; for (const k in W.life) if (W.t - W.life[k].t > 900 && !W.life[k].list.some(b => b.wears)) delete W.life[k];
+    const W = c.W, id = W.room, n = Math.floor(W.t / SHIFT), L = W.life[id], lv = c.q.room.level; for (const k in W.life) if (W.t - W.life[k].t > 900 && !W.life[k].list.some(b => b.wears || b.staged)) delete W.life[k];
     if (D.off) { W.life[id] = { t: W.t, n, list: [] }; return []; }
-    for (const b of L ? L.list : []) if (b.lost || apart(b, c.me) < 4) { const p = D.spot(c, b.k, 5) || D.spot(c, b.k, 2); if (p) { Object.assign(b, { x: p[0], y: p[1], z: N.floor(c.q, ...p), mode: 'stand', until: c.t + 3 }); delete b.lost; } }    // it has moved while you were gone, and never to right behind the door
+    for (const b of L ? L.list : []) if (!b.staged && (b.lost || apart(b, c.me) < 4)) { const p = D.spot(c, b.k, 5) || D.spot(c, b.k, 2); if (p) { Object.assign(b, { x: p[0], y: p[1], z: N.floor(c.q, ...p), mode: 'stand', until: c.t + 3 }); delete b.lost; } }    // it has moved while you were gone, and never to right behind the door
     if (L && (L.n === n || W.t - L.t < 60)) { L.t = W.t; return L.list; }
-    const keep = L ? L.list.filter(b => b.wears) : [], list = [...keep], first = !W.met && Object.keys(D.KINDS).some(k => lv in D.KINDS[k].levels); W.met = W.met || +first;    // the first dangerous room anyone walks into is empty. You should get to wonder
+    const keep = L ? L.list.filter(b => b.wears || b.staged) : [], list = [...keep], first = !W.met && Object.keys(D.KINDS).some(k => lv in D.KINDS[k].levels); W.met = W.met || +first;    // the first dangerous room anyone walks into is empty. You should get to wonder
     if (!first) for (const k in D.KINDS) { const p = D.KINDS[k].levels[lv]; if (p && H.hash(H.str(id + k), n, W.seed) < p && !(k === 'stealer' && keep.length)) { const s = D.spot(c, k, 6); if (s) list.push(make(c, k, s, list.length)); if (k === 'smiler' && s && c.rand() < .4) { const s2 = D.spot(c, k, 8); if (s2) list.push(make(c, k, s2, list.length)); } } }
     W.life[id] = { t: W.t, n, list }; return list;
   };
@@ -103,14 +108,22 @@
     // when the lights fail, the dark fills up
     if (c.out && L.out !== c.out) { L.out = c.out; if (c.q.room.level in D.KINDS.smiler.levels) for (let k = 0; k < 2 && c.rand() < .75 - k * .35; k++) { const p = D.spot(c, 'smiler', 5); if (p) L.list.push(make(c, 'smiler', p, L.list.length)); } }
     for (const b of [...L.list]) {
+      if (b.staged || b.k === 'guide') continue;
       if (b.wears && c.t > b.off) { voices.delete(b); const ps = b.has; b.wears = b.has = null; b.hun = .2; on.shed(b, ps); }               // the suit only lasts so long. Then your things are on the floor
       const x = b.x, y = b.y, r = D.KINDS[b.k].think(b, dt, c); if (b.k !== 'smiler') b.z = N.floor(c.q, b.x, b.y); b.went = Math.hypot(b.x - x, b.y - y); b.step = (b.step || 0) + b.went; if (r) on[r](b);
     }
   };
   // if it was close behind when you left, it comes through after you
-  D.leave = (c, to) => { const b = D.list(c.W).find(b => b.k === 'stealer' && b.mode === 'hunt' && apart(b, c.me) < 5); if (!b) return null; const r = H.get(to); if (!r || !(r.level in D.KINDS.stealer.levels)) return null; const L = c.W.life[c.W.room].list; L.splice(L.indexOf(b), 1); return { b, to, at: c.t + apart(b, c.me) / D.KINDS.stealer.hunt + 1.1 }; };
+  D.leave = (c, to) => { const b = D.list(c.W).find(b => !b.staged && b.k === 'stealer' && b.mode === 'hunt' && apart(b, c.me) < 5); if (!b) return null; const r = H.get(to); if (!r || !(r.level in D.KINDS.stealer.levels)) return null; const L = c.W.life[c.W.room].list; L.splice(L.indexOf(b), 1); return { b, to, at: c.t + apart(b, c.me) / D.KINDS.stealer.hunt + 1.1 }; };
   // which picture. A worn suit does everything right except breathe
   D.look = (b, t) => {
+    if (b.k === 'guide') {
+      const look = H.dress?.('hazmat', b.look) || 'hazmat', A = g.LOOKS.hazmat;
+      const k = b.went > .0005 ? b.mode === 'run' ? 'run' : 'walk' : 'idle', [start, n] = A[k];
+      const f = k !== 'idle' ? Math.floor(b.step * (k === 'run' ? 2.75 : 3.55)) % n :
+        { point: 3, shrug: 2, listen: 1, lamp: 1, still: 0 }[b.pose] ?? 0;
+      return { look, name: b.name, guide: true, cell: [start + Math.min(f, n - 1), b.dir] };
+    }
     if (b.k === 'smiler') return { look: 'smiler', cell: [b.mode === 'rush' ? 4 + Math.min(2, Math.floor((t * 9) % 4)) : b.held > .3 ? 2 : (t + b.n * 1.7) % 6.1 < .16 ? 3 : 0, 0], glow: 1 };
     const look = b.wears || 'stealer', A = g.LOOKS[look], k = b.went > .0005 ? (b.mode === 'hunt' ? 'run' : 'walk') : 'idle', n = A[k][1]; return { look, cell: [A[k][0] + (k === 'idle' ? (b.wears ? 0 : Math.floor(t * 1.4 + b.n) % Math.min(n, 3)) : Math.floor(b.step * (k === 'run' ? 2.4 : 3)) % n), b.dir] };
   };

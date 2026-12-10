@@ -16,7 +16,28 @@
   if (!net) return;
   const KEEP = 'hum-voice', peers = new Map(), layouts = new WeakMap();
   const time = () => g.performance.now();
-  let enabled = false, active = false, held = false, mic, request, session = 0, nextMix = 0, nextReady = 0, currentMap;
+  let enabled = false, active = false, held = false, mic, micAudio, request, session = 0, nextMix = 0, nextReady = 0, currentMap;
+  H.voiceThreshold = .003;
+  H.voiceMeter = context => {
+    const node = context.createAnalyser(), samples = new Float32Array(node.fftSize);
+    let level = 0, last = -Infinity;
+    return {
+      node,
+      read() {
+        if (context.state !== 'running') return 0;
+        const now = time(), dt = now - last;
+        if (dt < 8) return level;
+        last = now;
+        node.getFloatTimeDomainData(samples);
+        let power = 0;
+        for (const sample of samples) power += sample * sample;
+        const rms = clamp(Math.sqrt(power / samples.length), 0, 1);
+        level += (rms - level) * (1 - Math.exp(-dt / (rms > level ? 18 : 60)));
+        return level;
+      },
+      reset() { level = 0; last = -Infinity; }
+    };
+  };
   const layout = id => {
     if (currentMap?.id === id) return currentMap;
     const room = H.get(id);
@@ -42,7 +63,8 @@
     nextMix = nextReady = 0;
     request = null;
     mic?.getTracks().forEach(track => track.stop());
-    mic = null;
+    micAudio?.source.disconnect();
+    micAudio = mic = null;
     for (const p of peers.values()) drop(p);
   }
   function attachAudio(p, track) {
@@ -53,12 +75,11 @@
     const keep = g.document ? Object.assign(g.document.createElement('audio'), { muted: true, autoplay: true, srcObject: stream }) : null;   // Chrome gives Web Audio only silence from a remote track that no media element is playing
     keep?.play?.().catch(() => { });
     const filter = context.createBiquadFilter(), gain = context.createGain();
-    const pan = context.createStereoPanner(), meter = context.createAnalyser();
+    const pan = context.createStereoPanner(), meter = H.voiceMeter(context);
     filter.type = 'lowpass';
     gain.gain.value = 0;
-    meter.fftSize = 2048;
-    source.connect(filter).connect(gain).connect(pan).connect(meter).connect(output);
-    p.audio = { context, keep, filter, gain, pan, meter, samples: new Float32Array(meter.fftSize), nodes: [source, filter, gain, pan, meter] };
+    source.connect(filter).connect(gain).connect(pan).connect(meter.node).connect(output);
+    p.audio = { context, keep, filter, gain, pan, meter, nodes: [source, filter, gain, pan, meter.node] };
   }
   function open(id, token) {
     const pc = new g.RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
@@ -123,6 +144,11 @@
     get available() { return available(); },
     get enabled() { return enabled; },
     get sending() { return !!track()?.enabled && [...peers.values()].some(p => p.pc.connectionState === 'connected' && p.sender?.track === track()); },
+    level(id) {
+      const p = peers.get(id);
+      return !H.muted && p?.pc.connectionState === 'connected' ? p.audio?.meter.read() ?? 0 : 0;
+    },
+    myLevel() { return track()?.enabled ? micAudio?.meter.read() ?? 0 : 0; },
     listening: false,
     load() {
       if (!H.TEST) try { enabled = g.localStorage.getItem(KEEP) === '1'; } catch (e) { }
@@ -140,6 +166,7 @@
       if (on) H.sound.voiceBus(true);
       const t = track();
       if (t) t.enabled = on;
+      if (!on) micAudio?.meter.reset();
       if (!on || t || request) return;
       const pending = request = g.navigator.mediaDevices.getUserMedia({ audio: true });
       pending.then(stream => {
@@ -148,6 +175,14 @@
         const t = track();
         if (!t) return;
         t.enabled = held;
+        micAudio?.source.disconnect();
+        const bus = H.sound.voiceBus();
+        if (bus) {
+          const source = bus.context.createMediaStreamSource(new g.MediaStream([t]));
+          const meter = H.voiceMeter(bus.context);
+          source.connect(meter.node);
+          micAudio = { source, meter };
+        }
         for (const p of peers.values()) enqueue(p, () => p.sender?.replaceTrack(t));
       }, () => { if (request === pending) H.ui.toast('Mic unavailable'); })
         .finally(() => { if (request === pending) request = null; });
@@ -179,8 +214,7 @@
         a.pan.pan.setTargetAtTime(mix.pan, t, .025);
         a.filter.frequency.setTargetAtTime(mix.muffled ? 800 : 20000, t, .025);
         if (mix.gain && !H.muted) {
-          a.meter.getFloatTimeDomainData(a.samples);
-          if (a.samples.some(s => Math.abs(s) > .003)) p.talkingUntil = now + 250;
+          if (V.level(o.id) > H.voiceThreshold) p.talkingUntil = now + 250;
           if (p.talkingUntil > now) V.listening = true;
         }
       }

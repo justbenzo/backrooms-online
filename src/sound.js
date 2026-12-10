@@ -3,6 +3,7 @@
 (function (g) {
   const H = g.HUM;
   // rubber boots on: thick damp carpet, thin carpet over a hard floor, a runner over boards, wet tile, waist-deep water, bare concrete, lawn, sand
+  const PIPES = [147, 196, 220, 294];     // D, G, A, D: any parts together still sound like one chord
   const STEP = {
     damp: [[0, .018, .16, 'lowpass', 150, .5, .34], [.075, .022, .13, 'lowpass', 190, .5, .15], [.02, .05, .17, 'bandpass', 520, .6, .016, 300]],
     office: [[0, .012, .12, 'lowpass', 210, .6, .24], [.07, .014, .09, 'lowpass', 260, .6, .11], [.005, .02, .07, 'bandpass', 480, 1, .020], [.03, .04, .11, 'bandpass', 1500, .5, .0045]],
@@ -72,6 +73,16 @@
         const r = .92 + Math.random() * .16; if (k === 'wood') { const low = v > .6; knock((low ? 290 : 430) * r, .07, .10 * v); knock((low ? 705 : 1090) * r, .035, .045 * v); puff(420, .12, .16 * v); } else if (k === 'kick') { puff(260, .10, .34 * v); knock(330 * r, .05, .07 * v); } else puff(700, .10, .07 * v);
       },
       tick() { S.hit(.02, 3200, 4, .10, 'bandpass'); },
+      // a pipe in a rhythm lock: a slow organ note with steam in front of it. k is the part, d the room's tune (its `pitch` list), at seconds from now, v how loud
+      pipe(k, d, at = 0, v = 1) {
+        if (!a) return; const f = (d?.pitch || PIPES)[k % (d?.pitch || PIPES).length], t = a.currentTime + at, len = .55, pan = a.createStereoPanner(); pan.pan.value = (k - 1) * .35; pan.connect(dry);
+        for (const [m, g0] of [[1, .10], [2, .045], [3, .022], [4.02, .008]]) { const o = a.createOscillator(), e = a.createGain(); o.frequency.setValueAtTime(f * m * .985, t); o.frequency.exponentialRampToValueAtTime(f * m, t + .06); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g0 * v, t + .035); e.gain.setTargetAtTime(g0 * v * .6, t + .05, .12); e.gain.setTargetAtTime(0, t + len, .09); o.connect(e); e.connect(pan); o.start(t); o.stop(t + len + .6); }
+        const n = a.createBufferSource(), b = a.createBiquadFilter(), e = a.createGain(); n.buffer = hiss; n.loop = true; b.type = 'bandpass'; b.frequency.value = f * 6; b.Q.value = 1.4; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(.05 * v, t + .01); e.gain.setTargetAtTime(0, t + .02, .06); n.connect(b); b.connect(e); e.connect(pan); n.start(t, Math.random() * 2); n.stop(t + .5);
+      },
+      // steam out of the wrong valve: a sour hiss that falls away
+      hiss(v = 1) { S.hit(.7, 2600, .7, .22 * v, 'highpass', x => (x < .03 ? x / .03 : Math.pow(1 - x, 1.6))); S.tone(130, 118, .3, .03 * v, 'sawtooth'); },
+      // the beat in the pipes: a dull knock on the iron, louder on the first step of the loop
+      clank(first, at = 0) { if (!a) return; S.tone(first ? 92 : 118, first ? 80 : 104, .09, first ? .07 : .035, 'triangle', at); },
       turned() { S.hit(.5, 320, 3, .34, 'bandpass', x => Math.sin(x * 60) ** 2 * (1 - x)); },
       caught(k) { if (!a) return; S.hit(1.4, k === 'smiler' ? 900 : 160, 1.2, .8, k === 'smiler' ? 'bandpass' : 'lowpass', x => (x < .04 ? x / .04 : Math.pow(1 - x, 2))); },
       ready(name) { if (name) load(name); },

@@ -47,6 +47,15 @@
     const clip = (s, w) => { if (width(s) <= w) return s; while (s && width(s + '..') > w) s = s.slice(0, -1); return s + '..'; };
     const shade = (s, x, y, col, k = 1, gap = 0) => { for (const [a, b] of [[-1, 0], [1, 0], [0, 1], [0, -1], [1, 1]]) text(s, x + a * k, y + b * k, INK, k, gap); text(s, x, y, col, k, gap); };
     const rect = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+    const voiceColour = o => o.guide ? '#9ce0d4' : o.hostile ? '#c8cbb1' : H.net.nameColour(o.col);
+    const wave = (x, y, level, t, col) => {
+      const strength = Math.min(1, Math.sqrt(level * 9));
+      for (let i = 0; i < 3; i++) {
+        const bounce = .65 + .35 * Math.sin(t * 23 + i * 2.2);
+        const h = 1 + Math.round(strength * bounce * (i === 1 ? 6 : 4));
+        rect(Math.round(x) + i * 2, Math.round(y - h / 2), 1, h, col);
+      }
+    };
     const frame = (x, y, w, h, line = LINE, bg = BG) => { rect(x - 1, y - 1, w + 2, h + 2, INK); rect(x, y, w, h, line); rect(x + 1, y + 1, w - 2, h - 2, bg); };
     const icon = (n, x, y, a = 1) => { const o = c.globalAlpha; c.globalAlpha = o * a; c.drawImage(icons, (n % 16) * 16, (n >> 4) * 16, 16, 16, x, y, 16, 16); c.globalAlpha = o; };
     // lays a real, see-through page element over something drawn here, for typing, links and screen readers
@@ -139,16 +148,70 @@
         };
         if (s.front) { H.front.draw(s.front); notice(); if (stirred > 0) stirred--; return; }
         if (s.end) { H.ending(U, s.end); return; }
-        for (const o of s.names || []) { c.globalAlpha = o.a; shade(o.name, Math.round(o.x - width(o.name) / 2), Math.round(o.y), H.net.nameColour(o.col)); } c.globalAlpha = 1;
+        for (const o of s.names || []) { c.globalAlpha = o.a; shade(o.name, Math.round(o.x - width(o.name) / 2), Math.round(o.y), voiceColour(o)); } c.globalAlpha = 1;
+        const offscreen = [];
+        for (const o of s.speakers || []) {
+          const head = o.head;
+          if (!head || head.a <= .03 || head.x < 4 || head.x >= VW - 4 || head.y < 8 || head.y >= VH) {
+            if (o.name) offscreen.push(o);
+            continue;
+          }
+          const label = o.label ? width(o.label) : 0;
+          const left = Math.round(head.x - label / 2), right = left + label + 4;
+          const beside = label && (right + 5 <= VW || left >= 8);
+          const x = beside ? (right + 5 <= VW ? right : left - 8) : head.x - 2;
+          c.globalAlpha = head.a * .85;
+          wave(x, head.y + (beside ? 4 : label ? -5 : -2), o.level, t, voiceColour(o));
+        }
+        c.globalAlpha = 1;
+        for (const [x, y] of s.pings || []) {
+          rect(x - 2, y - 16, 5, 8, INK); rect(x, y - 15, 1, 4, GOLD); rect(x, y - 10, 1, 1, GOLD);
+        }
+        const speech = s.bubble;
+        let captionTop = VH - 42;
+        if (speech) {
+          const [ax, ay] = speech.anchor || [], on = ax >= 5 && ax < VW - 5 && ay >= 38 && ay < VH;
+          const speaker = !on && offscreen.find(o => o.id === speech.speaker && o.id != null);
+          const inset = on ? 0 : 9;
+          const text0 = on ? speech.text : speech.name + ': ' + speech.text;
+          const lines = wrap(text0, Math.min(VW - 24 - inset, 240)), w = Math.min(VW - 8, Math.max(...lines.map(width)) + 14 + inset);
+          const h = lines.length * 10 + 10, x = Math.round(Math.max(4, Math.min(VW - w - 4, (on ? ax : VW / 2) - w / 2)));
+          const y = Math.round(on ? Math.max(4, ay - h - 13) : VH - h - 42);
+          frame(x, y, w, h);
+          if (!on) captionTop = y;
+          if (speaker) {
+            wave(x + 7, y + 9, speaker.level, t, voiceColour(speaker));
+            offscreen.splice(offscreen.indexOf(speaker), 1);
+          }
+          if (on) {
+            const tail = Math.round(Math.max(x + 4, Math.min(x + w - 5, ax)));
+            rect(tail - 2, y + h - 1, 5, 2, '#9ce0d4'); rect(tail - 1, y + h + 1, 3, 2, '#9ce0d4'); rect(tail, y + h + 3, 1, 2, '#9ce0d4');
+          }
+          let n = Math.floor(speech.elapsed * 48) + (on ? 0 : speech.name.length + 2);
+          for (let i = 0; i < lines.length; i++) {
+            text(lines[i].slice(0, Math.max(0, n)), x + 7 + inset, y + 5 + i * 10, TXT);
+            n -= lines[i].length + 1;
+          }
+        }
+        for (const o of offscreen) {
+          const name = clip(o.name, VW - 38), w = width(name) + 23;
+          const x = Math.round((VW - w) / 2), y = captionTop - 19;
+          if (y < 32) break;
+          frame(x, y, w, 16);
+          wave(x + 7, y + 8, o.level, t, voiceColour(o));
+          text(name, x + 16, y + 4, voiceColour(o));
+          captionTop = y;
+        }
         if (ttl) { ttl.t += dt; const o = Math.min(1, ttl.t * 2, (4.2 - ttl.t) * 1.2); if (o <= 0) ttl = null; else { c.globalAlpha = o; shade(ttl.a, 18, VH - 46, '#dcc79c', 1, 1); shade(ttl.b, 18, VH - 34, HI, 2, 1); c.globalAlpha = 1; } }
         if (s.mark) { const [x, y0] = s.mark, y = y0 - 5 + Math.round(Math.sin(t * 3)); rect(x - 3, y - 1, 7, 3, INK); rect(x - 2, y - 2, 5, 5, INK); rect(x - 2, y, 5, 1, TXT); rect(x - 1, y - 1, 3, 3, TXT); }
         const bt = [[H.items.backpack.n, () => U.bag(), 'Bag (Tab)', bag.on], [H.glyph.map, () => H.mapToggle(), 'Map (M)', !!s.map], ...(s.torch ? [[H.items.torch.n, () => H.torch(), `Flashlight (F), ${s.torch.left}`, s.torch.on]] : []), ...(H.touch ? [[H.glyph.hide, () => H.hide(), 'Hide', s.rest]] : []), [H.glyph[H.muted ? 'mute' : 'sound'], () => H.sound && H.sound.mute(), 'Sound (N)'], [H.glyph.menu, () => H.pause(true), 'Menu (Esc)']];
         bt.forEach(([ic, hit, tip, lit], i) => { const on = reg(8 + i * 25, 8, 22, 22, { hit, tip }); frame(8 + i * 25, 8, 22, 22, on || lit ? GOLD : '#3a3644', 'rgba(13,13,22,.8)'); icon(ic, 11 + i * 25, 11, on || lit ? 1 : .75); if (s.torch && ic === H.items.torch.n) { rect(11 + i * 25, 28, 16, 1, '#2e2a38'); rect(11 + i * 25, 28, Math.round(16 * s.torch.k), 1, s.torch.k < .2 ? RED : GOLD); } });
-        const voice = H.voice, sending = voice.sending, listening = voice.listening && !H.muted;
+        const sending = s.sending, listening = H.voice.listening && !H.muted;
         if (sending || listening) {
           const x = 8 + bt.length * 25;
-          frame(x, 8, 22, 22, '#3a3644', 'rgba(13,13,22,.8)');
-          if (sending) rect(x + 5, 17, 4, 4, GOLD);
+          reg(x, 8, 22, 22, { tip: sending ? 'Transmitting (V)' : 'Receiving voice' });
+          frame(x, 8, 22, 22, sending ? GOLD : '#3a3644', 'rgba(13,13,22,.8)');
+          if (sending) wave(x + (listening ? 5 : 9), 19, s.micLevel, t, GOLD);
           if (listening) for (let i = 0; i < 3; i++) rect(x + 12 + i * 2, 20 - i * 2, 1, 2 + i * 2, TXT);
         }
         if (s.map) H.map.draw(U, s.map);

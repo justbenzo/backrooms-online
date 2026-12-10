@@ -1,13 +1,16 @@
 // The world's private microphone input and entity playback. No voice state goes in saves.
 const Voice = require('../voice/voice');
+const { displayText } = require('../voice/orpheus');
 const FRAME = 1600, STEP = .1, AGE = 120, COOLDOWN = 90;
 
-module.exports = function entityVoice({ players, now, hear, forget, suggest, present, near, send,
+module.exports = function entityVoice({ players, now, hear, utter, forget, suggest, present, near, send,
   local = process.env.HUM_LLM_ON === '1', brain, stt } = {}) {
   function remoteHear(pcm, { signal, timeout } = {}) {
+    let m = 1; for (let i = 0; i < pcm.length; i++) m = Math.max(m, Math.abs(pcm[i])); if (m < 23000) { const k = Math.min(30, 23000 / m); pcm = Int16Array.from(pcm, v => Math.max(-32767, Math.min(32767, Math.round(v * k)))); }      // quiet mics: bring speech up before speech to text
     if (!brain.connected) return Promise.resolve(null);
     const buf = Buffer.alloc(pcm.length * 2);
     for (let i = 0; i < pcm.length; i++) buf.writeInt16LE(pcm[i], i * 2);
+    if (process.env.HUM_DEBUG_VOICE === 'text') { const f = require('os').tmpdir() + '/hum-utt-' + Date.now() + '.raw'; require('fs').writeFileSync(f, buf); console.log('voice: sent', (pcm.length / 16000).toFixed(2), 's to speech to text, saved', f); }
     return brain.call('hear', { pcm: buf.toString('base64'), timeout }, { signal, timeout });
   }
   const llm = local ? { url: 'http://127.0.0.1:11434' } : brain && {
@@ -24,7 +27,7 @@ module.exports = function entityVoice({ players, now, hear, forget, suggest, pre
       return wav ? Buffer.from(wav, 'base64') : null;
     }
   };
-  const v = Voice.create({ stt: stt === undefined ? local || (brain ? remoteHear : false) : stt, llm: llm ?? false, tts: tts ?? false });
+  const v = Voice.create({ stt: stt === undefined ? local || (brain ? remoteHear : false) : stt, llm: llm ?? false, tts: tts ?? false, utter: e => { if (process.env.HUM_DEBUG_VOICE) console.log('voice: utterance', e.player, e.transcribed ? 'words' : 'sound', e.text ? e.text.length : ''); deliver(players.get(e.player), e); } });
   const inputs = new Map(), plans = new WeakMap(), suits = new Map(), cooldowns = new Map();
   const account = p => p.key ?? p.name;
   let pending = new AbortController();
@@ -37,6 +40,9 @@ module.exports = function entityVoice({ players, now, hear, forget, suggest, pre
     if (p?.room && inputs.has(p.id)) hear(p, e);
   });
 
+  function deliver(p, e) {
+    if (p?.room && inputs.has(p.id)) utter?.(p, e);
+  }
   function opt(p, on) {
     if (on) {
       if (!inputs.has(p.id)) {
@@ -50,15 +56,17 @@ module.exports = function entityVoice({ players, now, hear, forget, suggest, pre
     }
   }
 
+  const dbg = (p, why) => { if (!process.env.HUM_DEBUG_VOICE) return; const k = p.id + why; if (dbg[k] && Date.now() - dbg[k] < 3000) return; dbg[k] = Date.now(); console.log(`voice: frame from ${p.name}: ${why}`); };
   function frame(p, packet) {
     const input = inputs.get(p.id);
-    if (!input || !p.room || packet.length !== 5 + FRAME * 2 || packet[0] !== 1) return false;
+    if (!input || !p.room || packet.length !== 5 + FRAME * 2 || (packet[0] & ~6) !== 1) { dbg(p, !input ? 'not opted in' : !p.room ? 'no room' : 'bad packet ' + packet.length); return false; }
     const seq = packet.readUInt32LE(1), t = p.voiceJoined + seq * STEP, time = now();
-    if (seq <= input.seq || t < time - 1 || t > time + .5) return false;
+    if (seq <= input.seq || t < time - 1 || t > time + .5) { dbg(p, `dropped: seq ${seq} after ${input.seq}, ${(t - time).toFixed(2)} s off the clock`); return false; }
+    if (process.env.HUM_DEBUG_VOICE) { let m = 0; for (let i = 5; i < packet.length; i += 2) m = Math.max(m, Math.abs(packet.readInt16LE(i))); dbg(p, 'ok, peak ' + (20 * Math.log10(m / 32768 + 1e-9)).toFixed(0) + ' dB' + (packet[0] & 4 ? ' open' : '') + (packet[0] & 2 ? ' echo' : '')); }
     input.seq = seq;
     const pcm = new Int16Array(FRAME);
     for (let i = 0; i < FRAME; i++) pcm[i] = packet.readInt16LE(5 + i * 2);
-    return v.feed(p.id, pcm, t);
+    return v.feed(p.id, pcm, t, packet[0] & 6);      // bit 2: open mic, bit 1: game voices playing at the client (see src/entity-voice.js)
   }
 
   function advance() {
@@ -70,13 +78,14 @@ module.exports = function entityVoice({ players, now, hear, forget, suggest, pre
   function broadcast(b, room, clip, signal) {
     if (signal.aborted || !clip || !present(b, room)) return;
     const at = { room, x: b.x, y: b.y };
+    const text = clip.text && displayText(clip.text);
     for (const p of players.values()) if (near(p.room, room)) {
-      send(p, 'ent-say', { e: b.id, at, wav: clip.wav, fx: clip.fx, ...(clip.text && { text: clip.text }) });
+      send(p, 'ent-say', { e: b.id, at, wav: clip.wav, fx: clip.fx, ...(text && { text }) });
     }
   }
 
   function tick(b, room, ctx) {
-    if (b.mode === 'gone' || b.lost) return;
+    if (b.staged || b.mode === 'gone' || b.lost) return;
     const time = now(), ai = local || brain?.connected, planDue = ai && time >= (plans.get(b) ?? 0);
     const echoDue = b.k === 'stealer' && !cooldowns.has(room);
     if (!planDue && !echoDue) return;
@@ -108,7 +117,8 @@ module.exports = function entityVoice({ players, now, hear, forget, suggest, pre
   }
 
   return {
-    opt, frame, advance, tick,
+    opt, frame, advance, tick, utter: deliver,
+    room(p) { v.resetEar(p.id); },
     join(p) { p.voiceJoined = now(); v.names([...players.values()].map(p => p.name)); },
     leave(p) {
       opt(p, false);

@@ -1,10 +1,12 @@
 // One authenticated worker, with bounded requests that fail back to the game.
 const { timingSafeEqual } = require('crypto');
 const LIMIT = 2 << 20;
+const npcStyle = '\nWrite dialogue that sounds natural aloud. Let it ramble a little with fillers like "uh" or "like", false starts, or a thought trailing off with "...". Occasionally use an Orpheus cue such as <chuckle>, <laugh>, or <sigh>. Keep it to at most two sentences.';
 const valid = {
   hear: r => typeof r === 'string',
   pick: r => r && (r.model === null || typeof r.model === 'string'),
   ask: (r, a) => a.schema ? (a.schema.type !== 'object' || (r && typeof r === 'object' && !Array.isArray(r))) : typeof r === 'string',
+  npc: r => typeof r?.say === 'string' && r.say.length <= 240 && !Array.isArray(r),
   say(r) {
     if (typeof r !== 'string') return false;
     const wav = Buffer.from(r, 'base64');
@@ -64,7 +66,9 @@ function create({ key = process.env.HUM_BRAIN_KEY, log = () => {}, authTimeout =
       const timer = setTimeout(cancel, timeout);
       brain.pending.set(n, done);
       signal?.addEventListener('abort', cancel, { once: true });
-      try { brain.send({ id: n, op, a }); } catch { cancel(); }
+      try {
+        brain.send({ id: n, op, a: op === 'npc' ? { ...a, system: (a.system || '') + npcStyle } : a });
+      } catch { cancel(); }
     });
   }
 

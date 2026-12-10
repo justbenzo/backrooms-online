@@ -4,14 +4,14 @@ const db = (x, a = 0, b = x.length) => { let s = 0; for (let i = a; i < b; i++) 
 
 // One per player. feed() takes any length of PCM; calls frame({t, db, voiced}) every 100 ms and utter({t, pcm, peak}) when someone stops talking.
 class Seg {
-  constructor({ frame = () => {}, utter = () => {}, hang = 4, min = 3, max = 80 } = {}) { Object.assign(this, { frame, utter, hang, min, max, rest: new Int16Array(0), floor: -60, cur: null, gap: 0 }); }
+  constructor({ frame = () => {}, utter = () => {}, hang = 8, min = 3, max = 80 } = {}) { Object.assign(this, { frame, utter, hang, min, max, rest: new Int16Array(0), floor: -60, cur: null, gap: 0 }); }
   feed(pcm, t) {
     let x = pcm; if (this.rest.length) { x = new Int16Array(this.rest.length + pcm.length); x.set(this.rest); x.set(pcm, this.rest.length); t -= this.rest.length / 16000; }
     let o = 0; for (; o + FRAME <= x.length; o += FRAME) this.step(x.subarray(o, o + FRAME), t + o / 16000);
     this.rest = x.slice(o);
   }
   step(f, t) {
-    const d = db(f), voiced = d > Math.max(this.floor + 12, -50);
+    const d = db(f), voiced = d > Math.max(this.floor + 9, -62);            // quiet mics and soft talkers still count; the room's own noise floor keeps hiss out
     if (!voiced) this.floor += (d - this.floor) * (d < this.floor ? .5 : .03);           // floor falls fast and rises slowly, so speech does not drag it up
     this.frame({ t, db: d, voiced, floor: this.floor });
     const c = this.cur;

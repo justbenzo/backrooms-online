@@ -2,7 +2,7 @@
 // What you have goes on as you land on it. What you have not is greyed out, with what earns it written underneath.
 (function (g) {
   const H = g.HUM;
-  const NAME = { cone: 'Traffic cone', lampshade: 'Lampshade', hardhat: 'Hard hat', propeller: 'Propeller cap', santa: 'Santa hat', earmuffs: 'Earmuffs', flippers: 'Swim flippers', duck: 'Rubber duck', suit_orange: 'Orange', suit_white: 'White', suit_pink: 'Pink', suit_camo: 'Camo' };
+  const NAME = { cone: 'Traffic cone', lampshade: 'Lampshade', hardhat: 'Hard hat', propeller: 'Propeller cap', santa: 'Santa hat', earmuffs: 'Earmuffs', party: 'Party hat', flippers: 'Swim flippers', duck: 'Rubber duck', suit_orange: 'Orange', suit_white: 'White', suit_pink: 'Pink', suit_camo: 'Camo' };
   const SLOTS = [['hat', 'Head', 'Nothing'], ['suit', 'Suit', 'Yellow'], ['feet', 'Feet', 'Boots'], ['kit', 'Shoulder', 'Nothing']];
   const DIM = '#8f8688', TXT = '#f7e9c4', HI = '#fffbe6', GOLD = '#e9b548', LOCK = '#5c5660', HINT = '#a8927c';
   H.outfitName = it => NAME[it] || it;

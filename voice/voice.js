@@ -4,7 +4,7 @@ const W = require('./wav'), { Echo, FX } = require('./echo'), { Ear } = require(
 const SAY = { type: 'object', properties: { say: { type: 'string' } }, required: ['say'] };   // only the words spoken: small models narrate otherwise
 const BREAKS = /backrooms|skin.?stealer|entit|monster|\bAI\b|\bplayers?\b|\bas an?\b|\bI am the\b|imitat|mimic|lure/i;   // a line that gives itself away is dropped, and stage 1 plays instead
 
-function create({ names = [], words, loud, quiet, ago = 600, stt = true, llm = true, tts = true, budget = 6000, think = 2500 } = {}) {
+function create({ names = [], words, loud, quiet, ago = 600, stt = true, llm = true, tts = true, budget = 6000, think = 2500, utter = () => {} } = {}) {
   const echo = new Echo({ ago }), opted = new Set(), subs = new Set(), log = [];
   const hear = stt === true ? STT.hear : typeof stt === 'function' ? stt : null;
   const speak = tts === true ? TTS.say : typeof tts === 'function' ? tts : tts?.say?.bind(tts);
@@ -13,7 +13,7 @@ function create({ names = [], words, loud, quiet, ago = 600, stt = true, llm = t
   const pick = opts => custom ? llm.pick(opts) : LLM.pick(llm.url);
   const ask = opts => custom ? llm.ask(opts) : LLM.ask(opts);
   const emit = e => { log.push(e); while (log.length && e.t - log[0].t > 180) log.shift(); for (const f of subs) f(e); };
-  const ear = new Ear({ names, words, loud, quiet, hear, emit, utter: u => echo.keep(u.player, u) });
+  const ear = new Ear({ names, words, loud, quiet, hear, emit, utter: u => { echo.keep(u.player, u); utter({ player: u.player, loud: u.loud, quiet: u.quiet, speech: u.speech, open: u.open, echo: u.echo }); }, text: utter });
   let mc = null;                                                                    // which model, checked at most every 30 s
   const model = async opts => { if (!llm) return null; if (custom) { const p = await pick(opts); return p?.model ? { model: p.model } : null; } if (llm.model) return { url: llm.url, model: llm.model }; if (mc && Date.now() - mc.at < 30000) return mc.m; const p = await pick(); mc = { at: Date.now(), m: p.model ? { url: llm.url, model: p.model } : null }; return mc.m; };
   const back = (why, now, at) => { const c = echo.clip(null, { now, at }); return c ? { by: 'echo', why, ...c, wav: W.write(c.pcm) } : { by: 'none', why: why + '; nothing kept to play back', at }; };
@@ -21,10 +21,11 @@ function create({ names = [], words, loud, quiet, ago = 600, stt = true, llm = t
   const V = {
     optIn(id) { opted.add(id); echo.optIn(id); },
     optOut(id) { opted.delete(id); echo.optOut(id); ear.drop(id); for (let i = log.length; i--;) if (log[i].player === id) log.splice(i, 1); },
-    // pcm: Int16Array, 16 kHz mono, any length (100 ms = 1600 samples is the expected size). t: session seconds at its first sample. Ignored unless opted in.
-    feed(id, pcm, t) { if (!opted.has(id)) return false; ear.feed(id, pcm, t); return true; },
+    // pcm: Int16Array, 16 kHz mono, any length (100 ms = 1600 samples is the expected size). t: session seconds at its first sample. flags: see Ear.feed. Ignored unless opted in.
+    feed(id, pcm, t, flags) { if (!opted.has(id)) return false; ear.feed(id, pcm, t, flags); return true; },
     on(f) { subs.add(f); return () => subs.delete(f); },
     events: (now, win = 30) => log.filter(e => now - e.t <= win),
+    resetEar(id) { ear.drop(id); },
     names(l) { names = l; ear.words(l, words); },
     // Stage 1. at: the entity's position, passed straight back so the client plays it from there.
     echo: (id, options) => echo.clip(id ?? null, options),
@@ -66,4 +67,4 @@ function create({ names = [], words, loud, quiet, ago = 600, stt = true, llm = t
   };
   return V;
 }
-module.exports = { create, FX, INTENTS: M.INTENTS, KINDS: M.KINDS, wav: W };
+module.exports = { create, FX, BREAKS, INTENTS: M.INTENTS, KINDS: M.KINDS, wav: W };

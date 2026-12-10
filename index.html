@@ -56,32 +56,33 @@
 <script src="src/core.js?v=b5097199cb"></script>
 <script src="src/materials.js?v=25c3359f0d"></script>
 <script src="src/themes.js?v=62ed7ef056"></script>
-<script src="src/props.js?v=4e2300f17f"></script>
-<script src="src/compile.js?v=f5d7bf1ce7"></script>
+<script src="src/props.js?v=c3427b68af"></script>
+<script src="src/compile.js?v=1e389f9ef5"></script>
 <script src="src/tubes.js?v=e5ebda791b"></script>
 <script src="src/items.js?v=987f314c76"></script>
 <script src="src/bag.js?v=4e6d5f555f"></script>
 <script src="src/rules.js?v=d2dd7e406a"></script>
 <script src="src/gen.js?v=5c8b43a9a1"></script>
 <script src="src/gen37.js?v=f57f8a17ae"></script>
-<script src="src/gen2.js?v=efc99a5674"></script>
+<script src="src/gen2.js?v=382280852c"></script>
 <script src="src/path.js?v=868d326af5"></script>
-<script src="src/coop.js?v=90c083f466"></script>
-<script src="src/beings.js?v=9e2e53b85d"></script>
+<script src="src/rhythm.js?v=e28c14ddb0"></script>
+<script src="src/coop.js?v=7135352d08"></script>
+<script src="src/beings.js?v=2ac9ae77f4"></script>
 <script src="src/riders.js?v=8ab89b31c1"></script>
-<script src="assets/outfits.js?v=52c80fd2b1"></script>
+<script src="assets/outfits.js?v=5dd49fd776"></script>
 <script src="src/outfit.js?v=51deeb77c2"></script>
-<script src="src/closet.js?v=a4a6839fce"></script>
+<script src="src/closet.js?v=e82f5535dc"></script>
 <script src="src/figures.js?v=e5b9d3e7d6"></script>
 <script src="src/toys.js?v=90c2b3816a"></script>
 <script src="src/play.js?v=ea7f7361e7"></script>
-<script src="src/render.js?v=eab409960f"></script>
+<script src="src/render.js?v=b4a7bc00f1"></script>
 <script src="src/face.js?v=43dba35002"></script>
-<script src="src/ui.js?v=76dd3ccae6"></script>
+<script src="src/ui.js?v=e774aaa26d"></script>
 <script src="src/map.js?v=923cfebdee"></script>
-<script src="src/menu.js?v=b1b2d3dc89"></script>
-<script src="src/intro.js?v=e077b4d56d"></script>
-<script src="src/sound.js?v=6f9f891a6d"></script>
+<script src="src/menu.js?v=6c9e04d4e1"></script>
+<script src="src/intro.js?v=cc60571a1b"></script>
+<script src="src/sound.js?v=69b702bf8d"></script>
 <!-- rooms: the first one listed is where the game starts -->
 <script src="rooms/l0-threshold.js?v=4078fd43dd"></script>
 <script src="rooms/l0-arches.js?v=4267063688"></script>
@@ -105,13 +106,24 @@
 <script src="rooms/case-inside.js?v=0bfa94540e"></script>
 <script src="rooms/_catalogue.js?v=bc055103b5"></script>
 <script src="rooms/_catalogue2.js?v=cd0313eb10"></script>
-<script src="server/achievements.js?v=9093d62ee6"></script>
-<script src="net/net.js?v=dc972281f9"></script>
-<script src="src/voice-chat.js?v=0c412d520f"></script>
-<script src="src/entity-voice.js?v=a2a76047be"></script>
+<script src="server/achievements.js?v=bd154a8931"></script>
+<script src="net/net.js?v=9e6ba4aec1"></script>
+<script src="src/voice-chat.js?v=0e9c26efa2"></script>
+<script src="src/entity-voice.js?v=83155267b6"></script>
 <script src="src/online.js?v=19ea0fd36c"></script>
-<script src="src/game.js?v=8a3f9d7cdb"></script>
-<script>HUM.TEST = /[?&]test/.test(location.search); HUM.boot();</script>
+<script src="server/scenes.js?v=4be9a7dc13"></script>
+<script src="src/game.js?v=5cfbc7c886"></script>
+<script>
+  HUM.TEST = /[?&]test/.test(location.search);
+  if (HUM.scenes) {
+    const scene = document.createElement('script');
+    const id = HUM.TEST && new URLSearchParams(location.search).get('scene') === 'example' ? 'example' : 'brian';
+    scene.src = 'server/scenes/' + id + '.js';
+    scene.onload = () => { if (window.SCENES?.[id]) HUM.scenes.add(window.SCENES[id]); HUM.boot(); };
+    scene.onerror = () => HUM.boot();
+    document.head.appendChild(scene);
+  } else HUM.boot();
+</script>
 <script src="src/download.js?v=1c7024c37f"></script>
 </body>
 </html>

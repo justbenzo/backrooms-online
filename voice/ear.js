@@ -10,9 +10,12 @@ class Ear {
     Object.assign(this, { loud, quiet, hear, emit, onUtter: utter, onText: text, p: new Map(), busy: new Set() }); this.words(names, words);
   }
   words(names = [], words = WORDS) { this.list = [...new Set([...names, ...words].map(w => norm(w).trim()).filter(Boolean))]; }
-  feed(id, pcm, t) {
+  // flags, per packet from the client: OPEN (sent only because the mic is left open, not while holding V) and ECHO (game voices
+  // were coming out of this player's speakers at the time, so the mic may be hearing them back).
+  feed(id, pcm, t, flags = 0) {
     let q = this.p.get(id);
-    if (!q) this.p.set(id, q = { abort: new AbortController(), hot: 0, calm: -1, last: null, hushed: false, seg: new Seg({ frame: f => this.frame(id, q, f), utter: u => this.utter(id, u) }) });
+    if (!q) this.p.set(id, q = { abort: new AbortController(), hot: 0, calm: -1, last: null, hushed: false, marks: [], startAt: -1, seg: new Seg({ frame: f => this.frame(id, q, f), utter: u => this.utter(id, u) }) });
+    q.marks.push([t, t + pcm.length / 16000, flags]); while (q.marks.length && q.marks[0][1] < t - 40) q.marks.shift();
     if (t - q.segmentAt > .05) {
       q.hot = 0;
       q.seg.flush();
@@ -21,9 +24,11 @@ class Ear {
     q.segmentAt = t + pcm.length / 16000;
     q.seg.feed(pcm, t);
   }
-  frame(id, q, { t, db, voiced }) {
+  frame(id, q, { t, db, voiced, floor }) {
     q.hot = db > this.loud ? q.hot + 1 : 0;
     if (q.hot === 2 && t > q.calm) { this.emit({ player: id, kind: 'loud', db: +db.toFixed(1), t: +t.toFixed(1) }); q.calm = t + 2; }
+    q.run = voiced && db > (floor ?? -60) + 14 && db > -52 ? (q.run || 0) + 1 : 0;      // real speech: clearly above the room's own noise for 0.3 s, not a click or a breath
+    if (q.run === 3) { q.startAt = t; this.emit({ player: id, kind: 'start', t: +t.toFixed(1), ...this.flags(q, t - .3, t + .1) }); }      // someone has started talking: a listener can stop and wait
     if (voiced) { q.last = t; q.hushed = false; }
     else this.silence(id, q, t);
   }
@@ -39,11 +44,18 @@ class Ear {
       this.silence(id, q, t);
     }
   }
+  flags(q, a, b) {                                     // what the client said about [a, b): { open, echo }
+    let f = 0; for (const [s, e, x] of q.marks) if (e > a && s < b) f |= x;
+    return { open: !!(f & 4), echo: !!(f & 2) };
+  }
   utter(id, u) {
-    const e = { player: id, ...u }; this.onUtter(e);
-    if (!this.hear) return;
     const q = this.p.get(id);
-    const job = this.hear(u.pcm, { signal: q.abort.signal }).then(text => { if (!text || this.p.get(id) !== q) return; e.text = text; this.onText(e); const ws = norm(text).split(/\s+/);
+    // a whisper only when it is really soft: headset levels vary a lot. speech: it passed the 'start' test (0.3 s clearly above the noise), not a click or a breath
+    const e = { player: id, ...u, loud: u.peak > this.loud, quiet: u.peak < -50, speech: !!q && q.startAt >= u.t - .05, ...(q && this.flags(q, u.t, u.t + u.pcm.length / 16000)) };
+    this.onUtter(e);
+    if (!this.hear || !q) return;
+    const told = { player: id, transcribed: true, loud: e.loud, quiet: e.quiet, speech: e.speech, open: e.open, echo: e.echo };
+    const job = this.hear(u.pcm, { signal: q.abort.signal }).then(text => { if (this.p.get(id) !== q) return; if (!text) { this.onText({ ...told, text: '', none: true }); return; } e.text = text; this.onText({ ...told, text }); const ws = norm(text).split(/\s+/);
       for (const w of this.list) if (this.p.get(id) === q && (w.includes(' ') ? norm(text).includes(w) : ws.includes(w))) this.emit({ player: id, kind: 'word', word: w, text, t: +u.t.toFixed(1) }); }).catch(() => {});
     this.busy.add(job); job.finally(() => this.busy.delete(job));
   }

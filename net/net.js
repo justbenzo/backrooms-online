@@ -36,6 +36,11 @@
   };
   NT.close = () => { const sock = ws; ws = null; NT.live = false; peers.clear(); resetCoop(); NT.code = null; if (sock) { H.voice?.stop(); H.entityVoice?.stop(); sock.close(); } };
   NT.chat = text => NT.send('chat', { text });
+  NT.restart = () => {
+    if (!NT.live || ws?.readyState !== 1) return false;
+    NT.send('restart', {});
+    return true;
+  };
   NT.save = () => { if (NT.live) NT.send('me', { me: W().me, read: W().read, rev: revision }); };   // call instead of writing localStorage
 
   const resetCoop = () => { attachment = claim = null; offset = Infinity; raftSamples.clear(); rideSamples.length = 0; if (H.coop) Object.assign(H.coop.state, { carry: null, holding: null, rafts: [], claim: false }); };
@@ -95,8 +100,9 @@
     }
     return { x: q[1], y: q[2], z: q[3], carry, dir: t >= b[0] ? b[6] : a[6], a: h + Math.atan2(Math.sin(dh), Math.cos(dh)) * u };
   };
+  NT.coopTime = () => now() - offset;                    // the ride clock before interpolation delay
   NT.coopFrame = q => {
-    const C = H.coop, state = C.state, t = now() - offset - .15, m = W().me;
+    const C = H.coop, state = C.state, t = NT.coopTime() - .15, m = W().me;
     state.rafts = [...raftSamples.values()].map(r => ({ ...r.data, ...sample(r.list, t), d: q.room.rafts?.find(d => d.id === r.data.id) })).filter(r => r.d);
     const seat = p => { const r = state.rafts.find(r => r.id === p.raft); if (r) { const s = C.seat(r, p.seat); return { ...s, dir: H.grid.dir(Math.cos(s.heading), Math.sin(s.heading)) }; } };
     for (const p of NT.others(q.id)) {
@@ -135,6 +141,7 @@
   // ---- what the server tells this browser
   const life = d => {
     const w = W(); if (d.room !== w.room) return; const old = new Map(((w.life[d.room] || {}).list || []).map(b => [b.id, b])), t = now(), list = [];
+    if (H.get(d.room)?.tunes) clock(d.t);
     if (lastMe && !lastMe.torch && !lastMe.gone && !w.me.on && !owned.includes('smiler_dark') && d.list.some(s => {
       const b = old.get(s.id), dx = s.x - w.me.x, dy = s.y - w.me.y, dist = Math.hypot(dx, dy);
       return b && b.mode !== 'gone' && s.k === 'smiler' && s.mode === 'gone' && s.held >= 2.2 && s.a > 0 &&
@@ -153,9 +160,14 @@
       H.ui?.toast(`${a.name}${item ? ': the ' + item.toLowerCase() + ' is in your locker in Base Alpha' : ''}`, 6); H.sound?.power?.();
     },
     outfit(d) { outfit = d.outfit; },
+    restarted(d) {
+      resetCoop(); lastMe = null; NT.room = null;
+      got.welcome(d);
+      d.fresh = true;
+    },
     welcome(d) {
       outfit = d.outfit || {}; owned = d.achievements || [];
-      const w = W(), yu = d.you; revision = d.rev || 0; gen = 0; NT.id = d.id; NT.name = d.name; NT.col = d.col; NT.tint = NT.TINT[d.col]; if (w.seed !== d.seed || H.seed !== d.seed) H.world(d.seed); w.seed = d.seed; w.t = d.t;
+      const w = W(), yu = d.you; revision = d.rev || 0; gen = 0; NT.id = d.id; NT.name = d.name; NT.col = d.col; NT.tint = NT.TINT[d.col]; if (w.seed !== d.seed || H.seed !== d.seed) H.world(d.seed); w.seed = d.seed; w.t = d.t; clock(d.t);
       for (const k of ['flags', 'seen', 'floor', 'store', 'life', 'read']) { for (const j in w[k]) delete w[k][j]; } Object.assign(w.flags, d.flags); Object.assign(w.seen, d.seen); Object.assign(w.read, yu && yu.read || {});
       for (const k in base) delete base[k]; for (const k in pend) delete pend[k]; peers.clear(); d.players.forEach(peer);
       Object.assign(w.me, { x: 0, y: 0, z: 0, dir: 0, inv: [], pack: null, lamp: 160, on: 0 }, yu && yu.me || {}); NT.live = NT.used = true;
@@ -165,6 +177,11 @@
     items(d) { const k = d.room + '|' + d.key; if (d.by === NT.id) pend[k] = Math.max(0, (pend[k] || 0) - 1); if (!pend[k]) { adopt(d.room, d.key, d.list); emit('floor', d.room); } },
     nope(d) { const k = d.room + '|' + d.key; pend[k] = Math.max(0, (pend[k] || 0) - 1); undo(d.gone, d.add); if (!pend[k]) adopt(d.room, d.key, d.list); emit('floor', d.room); },
     life,
+    'npc-gift'(d) {
+      if (d.rev <= revision) return;
+      revision = d.rev;
+      Object.assign(W().me, { inv: d.inv, pack: d.pack });
+    },
     rafts(d) {
       if (!H.coop || d.room !== NT.room) return; clock(d.t);
       for (const r of d.list) {
@@ -179,11 +196,12 @@
       if (d.ride || (!d.raft && attachment?.ride)) remember(rideSamples, d);
       attachment = d; if (d.raft) state.carry = d; else if (d.ride && (d.changed || !state.carry)) state.carry = ride(d);
     },
+    tune(d) { if (H.rhythm && d.room === NT.room && d.room === W().room) { H.rhythm.locks[d.k] = d.lk; H.rhythm.onTune && H.rhythm.onTune(d); } },
     holding(d) { if (H.coop && d.room === NT.room) H.coop.state.holding = d.id; },
     split(d) { if (H.coop && d.room === NT.room) H.coop.state.splits[d.id] = d; },
     claim(d) {
       if (!claim || d.room !== claim.room || d.id !== claim.id) return;
-      claim = null; H.coop.state.claim = false; revision = d.rev;
+      claim = null; H.coop.state.claim = false; if (d.rev < revision) return; revision = d.rev;
       if (d.room === NT.room && d.loot && H.coop.state.splits[d.id]) H.coop.state.splits[d.id].loot = d.loot;
       if (d.got) Object.assign(W().me, { inv: d.inv, pack: d.pack });
     },

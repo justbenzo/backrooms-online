@@ -139,6 +139,8 @@ const srv = http.createServer((req, res) => {
     if (req.url.endsWith('?join=1') && (closing || (s ? s.stopping : active.size >= MAX))) return reply(503, { why: BUSY });
     return reply(200, { ok: true, players: s?.players.length || 0 });
   }
+  const sc = (req.url || '').split('?')[0].match(/^\/server\/(scenes(?:\/[\w-]+)?)\.js$/);       // scene scripts, for offline play in the browser
+  if (sc) { try { const js = fs.readFileSync(path.join(__dirname, sc[1] + '.js')); res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' }); return res.end(js); } catch (e) { res.writeHead(404); return res.end(); } }
   if (!ACH.serve(req, res)) route(req, res, DATA, status);
 });
 const refuse = (sock, status, why = '') => sock.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: ${Buffer.byteLength(why)}\r\n\r\n${why}`);

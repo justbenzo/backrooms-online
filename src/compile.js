@@ -103,7 +103,7 @@
       const d = { panel: { z: T - .05, s: [.95, .34], dir: [0, 0, -1], r: 11, p: 1 }, strip: { z: T - .05, s: [2.0, .12], dir: [0, 0, -1], r: 11, p: 1 }, shaft: { z: 7, s: [.8, .8], dir: [0, 0, -1], r: 16, p: 1.3 }, bulb: { z: 2.0, s: [.2, .2], dir: [0, 0, 0], r: 8, p: 1 }, glow: { z: 1.3, s: [.3, .3], dir: o.face === 'x' ? [1, 0, 0] : [0, 1, 0], r: 6, p: .6 }, under: { z: -1.2, s: [.3, .3], dir: [0, 0, 0], r: 6, p: .7 }, sun: { z: 40 * (o.high ?? 1), s: [1.1, 1.1], dir: [0, 0, 0], r: 400, p: 1 } }[kind];
       if (!d) throw Error(`${room.id}: unknown light "${kind}"`);
       if (kind === 'sun') { const k = 40 / Math.hypot(x, y); x = w / 2 + x * k; y = h / 2 + y * k; }
-      const L = { kind, x, y, flag: o.flag, z: o.z ?? d.z, s: o.size || (o.turn ? [d.s[1], d.s[0]] : d.s), dir: d.dir, r: o.r || d.r, p: (o.p ?? d.p) * th.power, c: o.color || th.light, mode: o.mode || 'steady', id: o.id || 'L' + i, under: kind === 'under' };
+      const L = { kind, x, y, flag: o.flag, z: o.z ?? d.z, s: o.size || (o.turn ? [d.s[1], d.s[0]] : d.s), dir: d.dir, r: o.r || d.r, p: (o.p ?? d.p) * th.power, c: o.color || th.light, mode: o.mode || 'steady', id: o.id || 'L' + i, under: kind === 'under', ...(o.tune ? { tune: o.tune, part: o.part, step: o.step } : {}) };
       L.k = kind === 'sun' ? L.p * (1600 + L.z * L.z) : L.p * (L.dir[2] < 0 ? L.z * L.z + .6 : kind === 'glow' ? 4.2 : kind === 'bulb' ? 2.7 : 1.6);
       return L;
     });
@@ -111,7 +111,7 @@
   };
 
   // what a prop or wall item lets you do: look, go somewhere, hold things, take something to work
-  H.spotOf = (p, o) => { const store = o.store === false ? null : p.holds; if (!(o.say || o.to || o.loot || store || o.takes || o.ride || o.sets || o.hold || o.split)) return null; return { ...(o.smooth ? { smooth: o.smooth } : {}), ...(o.fork ? { fork: o.fork } : {}), ...(o.pace ? { pace: o.pace } : {}), ...(o.hold ? { hold: o.hold, grace: o.grace, alone: o.alone } : {}), ...(o.split ? { split: o.split, fail: o.fail ?? o.split.fail } : {}), ride: o.ride, verb: o.verb, wardrobe: o.wardrobe, pack: o.pack, sets: o.sets, lasts: o.lasts, down: o.down, label: o.label || p.label, say: o.say, to: o.to, at: o.at, key: o.key, need: o.need, shut: o.shut, oneway: o.oneway, takes: o.takes, flag: o.flag, done: o.done, store: store || (o.loot || o.split ? { cap: 10 } : null), loot: o.loot }; };
+  H.spotOf = (p, o) => { const store = o.store === false ? null : p.holds; if (!(o.say || o.to || o.loot || store || o.takes || o.ride || o.sets || o.hold || o.split || o.tune)) return null; return { ...(o.smooth ? { smooth: o.smooth } : {}), ...(o.fork ? { fork: o.fork } : {}), ...(o.pace ? { pace: o.pace } : {}), ...(o.hold ? { hold: o.hold, grace: o.grace, alone: o.alone } : {}), ...(o.split ? { split: o.split, fail: o.fail ?? o.split.fail } : {}), tune: o.tune, part: o.part, ride: o.ride, verb: o.verb, wardrobe: o.wardrobe, pack: o.pack, sets: o.sets, lasts: o.lasts, down: o.down, label: o.label || p.label, say: o.say, to: o.to, at: o.at, key: o.key, need: o.need, shut: o.shut, oneway: o.oneway, takes: o.takes, flag: o.flag, done: o.done, store: store || (o.loot || o.split ? { cap: 10 } : null), loot: o.loot }; };
 
   H.compile = room => {
     const L = H.layout(room), { w, h, th, boxes, lights, gw, gh, top, bot, fz } = L;

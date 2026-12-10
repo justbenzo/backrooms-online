@@ -26,6 +26,7 @@
     } },
     { room: 'l7-sea', from: 90, len: 4.8, look: [[15.6, 12.6], [17.4, 13.4]], act(s, u, t, q) { const k = .20 + u * .46, dx = 30, dy = -20, l = Math.hypot(dx, dy); s.beast = [2 + dx * k, 24 + dy * k, dx / l, dy / l, 1]; s.pw = q.lights.map(l => l.mode === 'dying' ? .45 : 1); } }
   ];
+  if (g.TEASER_EDIT) g.TEASER_EDIT(SHOTS);      // tools/teaser.mjs: the same opening with a longer list of rooms, for the trailer. Unset in the game
   let a0 = 26; for (const s of SHOTS) { s.clock = a0; a0 += s.len; } const ALL = a0 - 26, ISLE = { isle: 1 };      // clock: where the water and the flicker are in their cycles when a shot starts
 
   H.Intro = R => {

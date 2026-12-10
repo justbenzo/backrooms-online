@@ -2,10 +2,10 @@
 // Plain rooms are bent service corridors. About one in four is a set piece, and the first of each is one door from the start.
 // Everything here is on one line: one wire for the lights, one pipe for the steam, one person at the valve.
 (function (g) {
-  const H = g.HUM, C = H.C, SALT = 2222, SIDES = { E: [1, 0, 'W'], W: [-1, 0, 'E'], N: [0, -1, 'S'], S: [0, 1, 'N'] }, FIXED = { '1,0': 'steam', '0,1': 'series', '-1,0': 'hot' };
+  const H = g.HUM, C = H.C, SALT = 2222, SIDES = { E: [1, 0, 'W'], W: [-1, 0, 'E'], N: [0, -1, 'S'], S: [0, 1, 'N'] }, FIXED = { '1,0': 'steam', '0,1': 'series', '-1,0': 'hot', '0,-1': 'manifold' };
   let cache = {}; const clear = H.forget; H.forget = () => { cache = {}; clear(); };
-  const PIECES = ['steam', 'series', 'hot'];
-  H.kind2 = (i, j) => { const f = FIXED[i + ',' + j]; if (f) return f; if (Math.abs(i) + Math.abs(j) < 2 || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => FIXED[(i + a) + ',' + (j + b)]) || H.hash(i, j, H.seed ^ 2223) >= .25) return 'plain'; return PIECES[Math.floor(H.hash(i, j, H.seed ^ 2224) * PIECES.length)]; };
+  const PIECES = ['steam', 'series', 'hot', 'manifold'];
+  H.kind2 = (i, j) => { const f = FIXED[i + ',' + j]; if (f) return f; if (Math.abs(i) + Math.abs(j) < 2 || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => FIXED[(i + a) + ',' + (j + b)]) || H.hash(i, j, H.seed ^ 2223) >= .25) return 'plain'; const k = PIECES[Math.floor(H.hash(i, j, H.seed ^ 2224) * PIECES.length)]; return k === 'hot' && H.doorsOf(i, j, SALT).length > 3 ? 'steam' : k; };     // the soft wall would be a fifth way out
   const doorsOf = (i, j) => H.doorsOf(i, j, SALT).map(k => ({ id: k, to: `l2~${i + SIDES[k][0]},${j + SIDES[k][1]}`, at: SIDES[k][2] }));
   const DOORS = [C.white, C.grey, C.steel], WARM = [1, .82, .58], COLD = [.84, .96, 1], VIOLET = [.62, .4, 1];
   const fourth = (i, j) => (i || j) && H.hash(i, j, H.seed ^ 2225) < 1 / 12;           // one room in twelve has a white door through to Level 4
@@ -76,6 +76,32 @@
       start: startAt(walls[0] || ['steel', 'y', 2.2, 0]) };
   }
 
+  // ---- THE MANIFOLD. Three relief pipes on one header, each with a valve and a row of eight bulbs. The bulbs that are lit are when that pipe must sound.
+  // Every pipe sounding through the same loop lets the pressure off the bulkhead, and it opens onto Level 4 for forty seconds. One each is easy;
+  // alone, a pipe played clean keeps sounding for two loops, so one player can run the row
+  // each manifold plays one of these, three parts each. The bulbs are painted with the part, so a room keeps its tune
+  const TUNES = [['x...x...', '..x...x.', 'x.x.x.x.'], ['x..x..x.', '.x...x..', 'x.x.xx.x'], ['xx..x.x.', '..xx..x.', 'x..x.x.x'], ['x.x...x.', '....x..x', 'xx..xx..']];
+  function manifold(i, j) {
+    const W = 20, Hh = 12, id = `l2~${i},${j}`, LOCK = 'tune:' + id, at = [2.6, 7.4, 12.2], far = Math.abs(i) + Math.abs(j);
+    const parts = TUNES[!i && j === -1 ? 0 : 1 + Math.floor(H.hash(i, j, H.seed ^ 2226) * (TUNES.length - 1))];
+    const map = rows(W, Hh, (x, y) => { if (x >= 17 && y >= 8) return '#'; });
+    const slots = [['x', 0, 8.6], ['y', 16.8, 0], ['x', 0, 6.4]], ds = doorsOf(i, j), deep = ds[3];        // a fourth door is the bulkhead itself, so no hall loses its way back
+    const walls = steel(slots, ds.slice(0, 3));
+    return { id, level: 'LEVEL 2', name: 'THE MANIFOLD', theme: 'tunnel', source: 'level-2', tunes: { [LOCK]: { bpm: Math.min(120, 96 + far * 2), steps: 8, echo: 2, lasts: 40, pitch: [147, 220, 294], rounds: [parts] } },
+      wrong: 'Chalked on the header, in three hands: ONE EACH. Under it, smaller: or run.',
+      map, props: [['drum', 1.4, 10.2, { paint: 'grey' }], ['toolbox', 15.6, 7.2, { dir: 2 }], ['pallet', 9.4, 9.6, { dir: 1 }], ['bench', 13.8, 10.1, { dir: 0 }]],
+      walls: [...walls,
+        ...at.map((x, k) => ['valve', 'y', x, 0, { tune: LOCK, part: k, pattern: parts[k], grp: 'row' + k, ok: 'ok' + k, paint: ['red', 'amber', 'white'][k], label: ['Low pipe', 'Middle pipe', 'High pipe'][k], verb: 'Open',
+          say: [['The lowest pipe. Its wheel is worn bright on one side.', 'The middle pipe. Somebody has scratched a tally into the paint beside it, and given up.', 'The highest pipe, and the thinnest. It whistles a little on its own.'][k]] }]),
+        ['steel', 'x', 0, 3.4, { ramp: C.steel, need: LOCK, ...(deep ? { id: deep.id, to: deep.to, at: deep.at } : { id: 'B', to: 'l4-floor', at: 'C', oneway: 1 }), label: 'Bulkhead', shut: ['The bulkhead will not move. The gauge on it sits in the red.'], say: ['A round steel bulkhead. Its gauge falls when the pipes sing together.'] }],
+        ['clock', 'x', 0, 4.4, { z: 2.3, say: ['The bulkhead gauge. Red when the pipes are quiet, falling when they sing.'] }],
+        ['pipes', 'y', 1, 0, { w: 15.8, n: 3, z: 2.75, seed: 33 }], ['riser', 'x', 0, 9.6], ['vent', 'y', 15.4, 0]],
+      lights: [['strip', 8.2, 2.6, { p: .75, color: WARM }], ['strip', 4.4, 8.4, { p: .55, color: WARM, mode: 'flicker' }], ['strip', 12.8, 8.2, { p: .5, color: COLD }],
+        ...at.map((x, k) => ['glow', x + 1.98, .45, { id: 'ok' + k, mode: 'tuneok', tune: LOCK, part: k, face: 'y', z: 2.34, p: .45, r: 2.6, color: [.45, 1, .55] }]),
+        ...at.map((x, k) => ['glow', x + .87, .35, { id: 'row' + k, mode: 'tune', tune: LOCK, part: k, face: 'y', z: 2.2, p: .5, r: 3.2, size: [1.6, .14], color: [1, .7, .3] }])],
+      start: startAt(walls[0] || ['steel', 'x', 0, 8.6]) };
+  }
+
   // ---- THE SERIES. A hall longer than the screen, eight tubes on one wire, all dark. A breaker by the door lights the whole row while somebody holds it.
   // The Smiler wants the dark, so it leaves the lit hall and waits wherever the light is not. Half way, a fuse box with an empty socket
   function series(i, j) {
@@ -126,7 +152,7 @@
       start: startAt(walls[0] || ['steel', 'y', 12, 0]) };
   }
 
-  const MAKE = { steam, series, hot }; H.plain2 = plain;          // for tools: a plain hall before the rules are applied
+  const MAKE = { steam, series, hot, manifold }; H.plain2 = plain;          // for tools: a plain hall before the rules are applied
   const prev = H.generate;
   H.generate = id => {
     const m = /^l2~(-?\d{1,6}),(-?\d{1,6})$/.exec(id); if (!m) return prev ? prev(id) : undefined; if (cache[id]) return cache[id]; const i = +m[1], j = +m[2], k = H.kind2(i, j);

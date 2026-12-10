@@ -15,7 +15,7 @@ const log = (...a) => QUIET || console.log(new Date().toTimeString().slice(0, 8)
 const brain = session ? ipc.brain : Brain.create({ log });
 
 // ---- the game's own files, loaded the way tools/check.js does. Rooms in index.html order, so H.order[0] is the same room as in the browser
-for (const f of ['core', 'materials', 'themes', 'props', 'compile', 'tubes', 'items', 'bag', 'rules', 'gen', 'gen37', 'gen2', 'path', 'coop', 'beings', 'voice-chat']) require(path.join(SRC, f + '.js'));
+for (const f of ['core', 'materials', 'themes', 'props', 'compile', 'tubes', 'items', 'bag', 'rules', 'gen', 'gen37', 'gen2', 'path', 'rhythm', 'coop', 'beings', 'voice-chat']) require(path.join(SRC, f + '.js'));
 const listed = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/rooms\/([\w-]+)\.js/g)].map(m => m[1] + '.js');
 for (const f of new Set([...listed, ...fs.readdirSync(ROOMS).filter(f => f.endsWith('.js'))])) require(path.join(ROOMS, f));
 if (process.env.HUM_TEST_ROOMS && process.env.DATA_DIR && process.send && PORT === 0) {
@@ -25,7 +25,7 @@ if (process.env.HUM_TEST_ROOMS && process.env.DATA_DIR && process.send && PORT =
     HUM.room(r);
   }
 }
-const H = HUM, B = H.bag, N = H.grid, D = H.beings, C = H.coop, MAX = 8, SAVE_EVERY = 30, r2 = v => Math.round(v * 100) / 100;
+const H = HUM, B = H.bag, N = H.grid, D = H.beings, C = H.coop, R = H.rhythm, MAX = 8, SAVE_EVERY = 30, r2 = v => Math.round(v * 100) / 100;
 // same as H.blackout in game.js, which Node does not load. Keep the two equal or lights fail at different times for different people
 const blackout = H.blackout || ((id, th, t, seed) => { const SLOT = 200, n = Math.floor(t / SLOT); if (!th.fails || n < 1 || H.hash(H.str(id), n, seed ^ 91) >= th.fails) return null; const s = n * SLOT + 15 + H.hash(H.str(id), n, 92) * 90; return { s, e: s + 24 + H.hash(H.str(id), n, 93) * 36 }; });
 
@@ -38,14 +38,27 @@ const W = Object.assign({ v: 1, seed: SEED, t: 0, flags: {}, store: {}, floor: {
 W.accounts = Object.assign(Object.create(null), W.accounts);
 if (session) for (const rec of Object.values(W.accounts)) { delete rec.pin; delete rec.salt; delete rec.token; }
 H.world(W.seed);
-const holds = C.holds(), heldFlags = new Set(), splitFlags = new Set();
-const register = q => { for (const s of q.spots) { if (s.hold && !heldFlags.has(s.hold)) { heldFlags.add(s.hold); delete W.flags[s.hold]; } if (s.split && s.fail) splitFlags.add(s.fail); } };
-for (const r of Object.values(H.rooms)) for (const prop of [...r.props || [], ...r.walls || []]) {
-  const o = prop[prop.length - 1];
-  if (o?.hold) heldFlags.add(o.hold);
-  if (o?.split && (o.fail || o.split.fail)) splitFlags.add(o.fail || o.split.fail);
+const S = require('./scenes'), Voice = require('../voice/voice');
+const testScenes = process.env.HUM_TEST === '1' && PORT === 0 && !!process.send;
+for (const name of (testScenes ? ['example'] : ['brian'])) {
+  const f = path.join(__dirname, 'scenes', name + '.js');
+  if (fs.existsSync(f)) S.add(require(f));
 }
-for (const k of heldFlags) delete W.flags[k];
+S.clean(W);
+const holds = C.holds(), heldFlags = new Set(), splitFlags = new Set(), locks = new Map();
+const temporary = k => { if (!heldFlags.has(k)) { heldFlags.add(k); delete W.flags[k]; } };
+const register = q => {
+  for (const k of Object.keys(q.room.tunes || {})) temporary(k);
+  for (const s of q.spots) { if (s.hold) temporary(s.hold); if (s.split && s.fail) splitFlags.add(s.fail); }
+};
+for (const r of Object.values(H.rooms)) {
+  for (const k of Object.keys(r.tunes || {})) temporary(k);
+  for (const prop of [...r.props || [], ...r.walls || []]) {
+    const o = prop[prop.length - 1];
+    if (o?.hold) temporary(o.hold);
+    if (o?.split && (o.fail || o.split.fail)) splitFlags.add(o.fail || o.split.fail);
+  }
+}
 function save() { const { room, ...w } = W, f = file(W.seed); fs.writeFileSync(f + '.tmp', JSON.stringify({ ...w, flags: Object.fromEntries(Object.entries(W.flags).filter(([k]) => !heldFlags.has(k))) })); fs.renameSync(f + '.tmp', f); }
 
 const QS = new Map();                                // compiled collision per room, kept while anyone is near it
@@ -146,6 +159,33 @@ const grounded = (p, a) => { carry(p, a); p.account.me = Object.assign(p.account
 const carried = p => !!(p.ride || p.raft);
 const attachment = (p, at) => send(p, 'carry', { room: p.room, t: W.t, gen: p.carryGen || 0, ...rideData(p), raft: p.raft, seat: p.seat, heading: p.ride?.heading, ...coords(p), ...at });
 const changeCarry = p => { p.carryGen = (p.carryGen || 0) + 1; attachment(p, { changed: true }); };
+const sceneAudio = new Map();
+const scenes = S.create({
+  W, players: inRoom, emit: toRoom, flag: setFlag, save, brain, breaks: Voice.BREAKS,
+  scale: testScenes ? .12 : 1,
+  pack(p) { const m = p.account.me; m.inv ||= []; return m; },
+  granted(p, me) {
+    const rec = p.account;
+    rec.rev = (rec.rev || 0) + 1;
+    send(p, 'npc-gift', { inv: me.inv, pack: me.pack || null, rev: rec.rev });
+  },
+  drop(room, pile) {
+    floorOf(room).push({ ...pile, x: r2(pile.x), y: r2(pile.y), ...(H.items[pile.i].cap && { inv: [] }) });
+    toRoom(room, 'items', { room, key: 'floor', list: floorOf(room) });
+  },
+  audioTime(audio, wav) {
+    if (!wav && (!audio || !/^[\w-]+(?:\/[\w-]+)*$/.test(audio))) return;
+    if (!wav && sceneAudio.has(audio)) return sceneAudio.get(audio);
+    if (!wav) { try { const [dir, id] = audio.split('/'), len = JSON.parse(fs.readFileSync(path.join(ROOT, 'assets/voice', dir, 'len.json'))); if (len[id]) { sceneAudio.set(audio, len[id]); return len[id]; } } catch (e) { } }      // mp3 lines: lengths measured when rendered (tools/voice.js)
+    let seconds = 0;
+    try {
+      const bytes = wav ? Buffer.from(wav, 'base64') : fs.readFileSync(path.join(ROOT, 'assets/voice', audio + '.wav'));
+      const { pcm, rate } = Voice.wav.read(bytes); seconds = pcm.length / rate;
+    } catch {}
+    if (!wav) sceneAudio.set(audio, seconds);
+    return seconds;
+  }
+});
 const release = (p, count) => { if (p.holding) send(p, 'holding', { room: p.room, id: null }); C.release(holds, p, W.t, count === 1); C.flags(holds, W.t, setFlag); };
 const detach = (p, q) => {
   if (!carried(p)) return;
@@ -154,14 +194,30 @@ const detach = (p, q) => {
   else if (p.ride) grounded(p, N.walkable(q, p.x, p.y) && Math.abs(p.z - N.floor(q, p.x, p.y)) < .5 ? { ...p, z: N.floor(q, p.x, p.y) } : p.ride.safe);
   delete p.runRaft; delete p.ride; delete p.raft; delete p.seat; delete p.paddle; changeCarry(p);
 };
-const depart = p => {
-  if (!p.room) return; release(p, inRoom(p.room).length); detach(p, lay(p.room));
+const lockOf = (room, k, d) => {
+  if (!locks.has(room)) locks.set(room, new Map());
+  const ls = locks.get(room); if (!ls.has(k)) ls.set(k, R.fresh(d)); return ls.get(k);
+};
+const syncTunes = (p, q) => {
+  for (const [k, d] of Object.entries(q.room.tunes || {})) send(p, 'tune', { room: p.room, k, lk: lockOf(p.room, k, d), ev: 'sync' });
+};
+const depart = (p, leaving = true) => {
+  if (!p.room) return; const count = inRoom(p.room).length;
+  if (leaving && count === 1) locks.delete(p.room);
+  scenes.forget(p); entityVoice.room(p); release(p, count); detach(p, lay(p.room));
   for (const { room, s, round } of activeSplits.values()) if (room === p.room && round.players.some(o => o.key === p.key)) {
     C.leaveSplit(round, p.key); if (!resolve(room, s, round)) save();
   }
 };
 const tickCoop = (id, dt, broadcast) => {
   const q = lay(id), ps = inRoom(id);
+  for (const [k, d] of Object.entries(q.room.tunes || {})) {
+    const lk = lockOf(id, k, d);
+    if (R.tick(d, lk, W.t) !== 'open') continue;
+    setFlag(k, lk.open);
+    toRoom(id, 'tune', { room: id, k, lk, ev: 'open' });
+    if (R.together(lk)) for (const p of ps) if (lk.by.includes(p.key)) award(p, 'in_tune');
+  }
   for (const p of ps) if (p.holding && W.t - p.last.t > 3) release(p, ps.length);
   if (q.room.rafts?.length) {
     const rs = raftsOf(q);
@@ -202,7 +258,9 @@ const tickCoop = (id, dt, broadcast) => {
 
 const entityVoice = createEntityVoice({
   players: P, brain, now: () => process.uptime(),
+  utter: (p, e) => scenes.utter(p, e),
   hear(p, e) {
+    if (e.kind === 'start') { if (!(e.open && e.echo)) scenes.talking?.(p); return; }      // open mic while game voices play: maybe the speakers, so wait for words (scenes.utter)
     const list = W.life[p.room]?.list || [];
     if (e.kind === 'quiet') {
       for (const L of Object.values(W.life)) D.hearVoice(L.list, p, e, [], W.t);
@@ -211,6 +269,7 @@ const entityVoice = createEntityVoice({
     }
   },
   forget(p) {
+    scenes.forget(p, true);
     for (const L of Object.values(W.life)) D.forgetVoice(L.list, p.id);
     D.forgetVoice(chases.map(c => c.b), p.id);
   },
@@ -223,7 +282,7 @@ const entityVoice = createEntityVoice({
 // ---- entities, run per occupied room with a server-side know()
 const lit = (q, pw) => (x, y) => { const m = q.lm || (q.lm = new Map()), a = Math.floor(x * 2), b = Math.floor(y * 2), k = b * 999 + a; let v = m.get(k); if (!v) m.set(k, v = N.reach(q, (a + .5) / 2, (b + .5) / 2, Math.max(N.floor(q, x, y), -1) + .3)); return N.bright(v, pw); };
 const know = (id, p) => {
-  const q = lay(id), t = W.t, k = blackout(id, q.th, t, W.seed), dark = k && t > k.s && t < k.e, pw = q.lights.map(l => l.flag && !W.flags[l.flag] ? 0 : dark && (l.kind === 'panel' || l.kind === 'strip') ? 0 : 1);
+  const q = lay(id), t = W.t, k = blackout(id, q.th, t, W.seed), dark = k && t > k.s && t < k.e, pw = q.lights.map((l, i) => l.flag && !(W.flags[l.flag] === 1 || W.flags[l.flag] > t) || dark && (l.kind === 'panel' || l.kind === 'strip') ? 0 : D.sceneLight(q, i, W.flags));
   return { W, q, t, lit: lit(q, pw), rand: H.rng(H.str(id) ^ W.seed ^ Math.floor(t * 10)), out: k && t > k.s + 6 && t < k.e - 4 ? k.s : 0,
     me: { x: p.x, y: p.y, aim: p.aim || 0, moving: !!p.moving, run: !!p.run, slow: !!p.slow, torch: !!p.torch, safe: !!p.safe, gone: !!p.gone || t - (p.caught ?? -99) < 8 } };
 };
@@ -236,7 +295,7 @@ const heard = (id, p) => ({
   turned() { send(p, 'heard', { k: 'turned' }); },
   shed(b, ps) { entityVoice.shed(b); const f = floorOf(id); for (const q of ps || []) f.push({ ...q, x: r2(b.x + (Math.random() - .5) * .7), y: r2(b.y + (Math.random() - .5) * .7) }); toRoom(id, 'items', { room: id, key: 'floor', list: f }); },
   reached(b) {
-    if (W.t - (p.caught ?? -99) < 8) return; p.caught = W.t; p.caughtBy = b.id; depart(p);
+    if (W.t - (p.caught ?? -99) < 8) return; p.caught = W.t; p.caughtBy = b.id; depart(p, false);
     if (b.k === 'smiler') Object.assign(b, { mode: 'gone', heat: 0, until: W.t + 90 });
     else { entityVoice.wear(b, p); Object.assign(b, { wears: p.look || 'hazmat', has: [...(b.has || [])], off: W.t + D.KINDS.stealer.worn, hun: .05, mode: 'stand', until: W.t + 6 }); wander(id, b); }
     send(p, 'caught', { id: b.id, k: b.k, ...(p.coopRoom ? { at: coords(p) } : {}) }); log(`${p.name} was caught by ${b.k} in ${id}`);
@@ -244,7 +303,8 @@ const heard = (id, p) => ({
 });
 function tickRoom(id, dt) {
   const L = W.life[id], ps = inRoom(id).filter(p => p.x !== undefined); if (!L || !ps.length) return;
-  const context = know(id, ps[0]);
+  W.room = id; const context = know(id, ps[0]);
+  scenes.tick(context, dt);
   if (!D.off) for (const b of L.list) entityVoice.tick(b, id, {
     alone: ps.length === 1 ? ps[0].name : undefined, lit: context.lit(b.x, b.y) > .2
   });
@@ -255,7 +315,7 @@ function tickRoom(id, dt) {
   for (const [p, list] of groups) { const tmp = { t: L.t, n: L.n, out: L.out, list }; W.life[id] = tmp; D.tick(dt, know(id, p), heard(id, p)); L.out = tmp.out; L.t = tmp.t; out.push(...tmp.list); }
   L.list = out; W.life[id] = L; ids(id);
 }
-const lifeOf = id => ({ room: id, t: r2(W.t), list: (W.life[id] || { list: [] }).list.map(b => ({ id: b.id, k: b.k, n: b.n, x: r2(b.x), y: r2(b.y), z: r2(b.z ?? 0), dir: b.dir, mode: b.mode, ...(b.a !== undefined ? { a: r2(b.a) } : {}), ...(b.held ? { held: r2(b.held) } : {}), ...(b.wears ? { wears: b.wears } : {}) })) });
+const lifeOf = id => ({ room: id, t: r2(W.t), list: (W.life[id] || { list: [] }).list.map(b => ({ id: b.id, k: b.k, n: b.n, x: r2(b.x), y: r2(b.y), z: r2(b.z ?? 0), dir: b.dir, mode: b.mode, ...(b.a !== undefined ? { a: r2(b.a) } : {}), ...(b.held ? { held: r2(b.held) } : {}), ...(b.wears ? { wears: b.wears } : {}), ...(b.staged && { staged: true }), ...(b.k === 'guide' && { name: b.name, look: b.look, pose: b.pose, lamp: b.lamp, to: b.to, talk: b.talk, say: b.say }) })) });
 const chases = [];                                   // a Skin-Stealer close behind you comes through the door a moment later
 
 // ---- checking what clients send
@@ -267,6 +327,20 @@ const pile = (p, deep, floor) => {                   // a clean copy of a pile, 
 const piles = (l, deep, floor) => { if (!Array.isArray(l) || l.length > 200) return null; const o = l.map(p => pile(p, deep, floor)); return o.every(Boolean) ? o : null; };
 const sig = p => JSON.stringify([p.i, p.n, p.x ?? null, p.y ?? null, p.inv ? p.inv.map(q => [q.i, q.n]) : null]);   // same as net.js
 const cleanMe = m => { if (!m || typeof m !== 'object') return null; const inv = piles(m.inv, 1), pack = m.pack ? pile(m.pack, 0) : null; if (!inv || m.pack && (!pack || !H.items[pack.i].wear)) return null; return { x: +m.x || 0, y: +m.y || 0, z: +m.z || 0, dir: m.dir & 7, inv, pack, lamp: Math.max(0, +m.lamp || 0), on: m.on ? 1 : 0 }; };
+
+const startRoom = () => {
+  const id = process.env.HUM_START || (process.env.HUM_SESSION ? 'l1-outpost' : null);
+  return id && lay(id) ? id : H.order[0];
+};
+const reserveRest = (p, room) => {
+  const occupied = [...P.values()].filter(o => o !== p).map(o => o.room === room ? o : o.rest?.room === room ? o.rest : null).filter(o => o && o.x !== undefined);
+  const q = lay(room), at = rest(q, occupied);
+  p.rest = { ...at, z: N.floor(q, at.x, at.y), room };
+};
+const welcome = (p, token, restart = false) => {
+  const rec = p.account;
+  send(p, restart ? 'restarted' : 'welcome', { rest: p.rest, id: p.id, name: p.name, token, col: p.col, outfit: p.outfit, achievements: p.achievements, seed: W.seed, t: r2(W.t), flags: W.flags, rev: rec.rev || 0, seen: rec.seen, you: rec.room ? { room: rec.room, me: rec.me, read: rec.read || {} } : null, players: [...P.values()].filter(o => o !== p).map(pub) });
+};
 
 const on = {
   async hello(p, d) {
@@ -296,34 +370,52 @@ const on = {
       const old = legacy.get(key); if (old) { delete W.players[old]; legacy.delete(key); }
       save();
     }
-    if (!rec.room || !rec.me) {
-      const start = process.env.HUM_START || (process.env.HUM_SESSION ? 'l1-outpost' : null),      // a session gathers in Base Alpha
-        room = rec.room && lay(rec.room) ? rec.room : start && lay(start) ? start : H.order[0];      // HUM_START: where new players wake, for trying a level
-      const occupied = [...P.values()].map(o => o.room === room ? o : o.rest?.room === room ? o.rest : null).filter(o => o && o.x !== undefined);
-      p.rest = { ...rest(lay(room), occupied), room };
-    }
+    if (!rec.room || !rec.me) reserveRest(p, rec.room && lay(rec.room) ? rec.room : startRoom());
     if (rec.room && rec.me) {
       const q = lay(rec.room), at = q && C.relocate(q, rec.me);
       if (at) Object.assign(rec.me, at);
     }
-    send(p, 'welcome', { rest: p.rest, id: p.id, name: p.name, token: issued, col: p.col, outfit: p.outfit, achievements: p.achievements, seed: W.seed, t: r2(W.t), flags: W.flags, rev: rec.rev || 0, seen: rec.seen, you: rec.room ? { room: rec.room, me: rec.me, read: rec.read || {} } : null, players: [...P.values()].map(pub) });
+    welcome(p, issued);
     P.set(p.id, p); report(); entityVoice.join(p); all('join', pub(p), p); log(`${p.name} joined (${P.size} here)`);
     if (new Date().getUTCMonth() === 11) award(p, 'december');
     if (levels.size >= 5) award(p, 'five_levels');
   },
+  restart(p, d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d) || Object.keys(d).length || p.restarting) return;
+    depart(p);
+    scenes.reset(p, P.size === 1);
+    for (let i = chases.length - 1; i >= 0; i--) if (chases[i].pid === p.id) chases[i].pid = null;
+    const rec = p.account, room = startRoom();
+    reserveRest(p, room);
+    const { x, y, z, dir } = p.rest;
+    Object.assign(rec, { room, me: { x, y, z, dir: dir || 0, inv: [], pack: null, lamp: 160, on: 0 }, seen: {}, read: {}, rev: (rec.rev || 0) + 1 });
+    delete rec.slides;
+    for (const k of ['room', 'x', 'y', 'z', 'dir', 'aim', 'anim', 'look', 'moving', 'run', 'slow', 'torch', 'safe', 'gone', 'fresh', 'wake', 'last', 'ex', 'ey', 'caught', 'caughtBy', 'pingUntil', 'coopRoom', 'coopRate', 'claimNoAt', 'anchor', 'paddleAt']) delete p[k];
+    p.moved = 1; p.restarting = true;
+    save();
+    welcome(p, undefined, true);
+  },
   room(p, d) {
+    const restarting = p.restarting;
+    if (restarting) {
+      // The first room message acknowledges the spawn chosen by the server.
+      if (d?.id !== p.rest.room) return;
+      d = { id: d.id, ...p.account.me };
+      delete p.restarting;
+    }
     const id = d && d.id, q = id && lay(id); if (!q) return send(p, 'err', { why: 'no such room', id });
     const old = p.room, initial = d;
-    const coopRoom = q.room.rafts?.length || q.spots.some(s => s.hold || s.ride || s.split);
-    if (old === id && coopRoom) return;
+    const coopRoom = q.room.tunes || q.room.rafts?.length || q.spots.some(s => s.hold || s.ride || s.split);
+    if (old === id && coopRoom) { syncTunes(p, q); return; }
     if (old && old !== id) {
       if (lay(old).spots.some(s => s.name === 'glitch' && s.to === id && (!s.need || W.flags[s.need] === 1 || W.flags[s.need] > W.t) && C.near(s, p) < s.r + .85)) award(p, 'noclip');
+      scenes.crossing(p, id, lay(old));
       depart(p);
     }
     const saved = p.account.room === id && p.account.me;
     const repaired = saved && (C.relocate(q, saved) || C.relocate(q, d) && { x: saved.x, y: saved.y, z: saved.z });
     if (repaired) { Object.assign(saved, repaired); d = { ...d, ...repaired }; }
-    if (coopRoom) {
+    if (coopRoom && !restarting) {
       const entries = [q.room.start, ...Object.values(q.entries), p.account.room === id && p.account.me].filter(Boolean);
       const at = entries.find(e => C.near(e, d) <= 2 && N.walkLine(q, e, d));
       if (!at) d = { ...d, ...rest(q, inRoom(id)) };
@@ -340,8 +432,13 @@ const on = {
     if (p.x !== undefined) p.account.me = Object.assign(p.account.me || {}, { x: r2(p.x), y: r2(p.y), z: r2(p.z), dir: p.dir }); p.moved = 1;
     C.relocateFloor(q, floorOf(id)); const st = stores(id);
     if ((coopRoom || repaired) && (initial.x !== p.x || initial.y !== p.y)) send(p, 'fix', { room: id, ...coords(p) });
-    p.wake = empty; if (empty && p.x !== undefined) wake(p);
+    p.wake = empty;
+    if (p.x !== undefined) {
+      if (empty) wake(p);
+      else { W.room = id; scenes.enter(know(id, p)); }
+    }
     send(p, 'here', { room: id, floor: W.floor[id], stores: st, life: lifeOf(id), carryGen: p.carryGen || 0 });
+    syncTunes(p, q);
     if (q.room.rafts?.length) send(p, 'rafts', { room: id, t: W.t, list: raftState(q) });
   },
   pos(p, d) {
@@ -355,7 +452,11 @@ const on = {
     if (p.coopRoom && (!N.stepped(q, p, n) || far > speed * Math.min(dt, 1.25) + .5)) return send(p, 'fix', { room: p.room, ...coords(p) });
     if (!(n.x >= 0 && n.y >= 0 && n.x <= q.w && n.y <= q.h) || far > speed * Math.max(dt, .1) + 1.5 && !p.fresh) return send(p, 'fix', { room: p.room, x: p.last.x, y: p.last.y });
     if (p.holding && (n.moving || n.gone || Math.hypot(n.x - p.anchor[0], n.y - p.anchor[1]) > .04)) release(p, inRoom(p.room).length);
-    if (p.fresh) { p.ex = n.x; p.ey = n.y; } p.fresh = 0; Object.assign(p, n); if (p.wake) wake(p); p.last = { t: W.t, x: p.x, y: p.y }; p.moved = 1;
+    const from = { x: p.x, y: p.y, z: p.z }, fresh = p.fresh;
+    if (fresh) { p.ex = n.x; p.ey = n.y; } p.fresh = 0; Object.assign(p, n); if (p.wake) wake(p);
+    if (W.life[p.room]?.list.some(b => b.staged) && !fresh && far <= speed * Math.min(dt, 1.25) + .5 && N.stepped(q, from, n)) scenes.walked(p, from, q, dt);
+    p.moved = 1;
+    p.last = { t: W.t, x: p.x, y: p.y };
     const rec = p.account; rec.me = Object.assign(rec.me || {}, { x: r2(p.x), y: r2(p.y), z: r2(p.z), dir: p.dir });
   },
   items(p, d) {
@@ -378,7 +479,7 @@ const on = {
   coop(p, d) {
     if (!d || typeof d !== 'object' || Array.isArray(d) || d.room !== p.room || !p.room || p.x === undefined) return;
     const action = d.action, claimNo = () => send(p, 'claim', { room: p.room, id: d.id, got: 0, rev: p.account.rev || 0 });
-    if (!['release', 'paddle', 'off', 'board', 'hold', 'ride', 'open', 'pick', 'claim'].includes(action)) return;
+    if (!['release', 'paddle', 'off', 'board', 'hold', 'strike', 'ride', 'open', 'pick', 'claim'].includes(action)) return;
     const rates = p.coopRate || (p.coopRate = new Map()), rate = action === 'paddle' ? .06 : .13;
     if (W.t - (rates.get(action) ?? -1) < rate) {
       if (action === 'claim' && typeof d.id === 'string' && d.id.length <= 80 && W.t - (p.claimNoAt ?? -1) >= .1) { p.claimNoAt = W.t; claimNo(); }
@@ -401,7 +502,13 @@ const on = {
       if (action === 'claim') claimNo();
       return;
     }
-    if (action === 'hold' && s.hold) { release(p, ps.length); C.press(holds, s, p); C.flags(holds, W.t, setFlag); send(p, 'holding', { room: p.room, id: s.id }); }
+    if (action === 'strike') {
+      const k = s.tune, def = k && q.room.tunes?.[k]; if (!def || !Number.isFinite(d.t)) return;
+      const lk = lockOf(p.room, k, def), t = Math.max(W.t - .6, Math.min(W.t + .25, d.t));
+      const { ok: ev } = R.judge(def, lk, s.part, t, p.key);
+      toRoom(p.room, 'tune', { room: p.room, k, lk, ev, part: s.part, by: p.name }); return;
+    }
+    if (action === 'hold' && s.hold) { release(p, ps.length); C.press(holds, s, p); scenes.fact(p, 'held'); C.flags(holds, W.t, setFlag); send(p, 'holding', { room: p.room, id: s.id }); }
     if (action === 'ride' && s.ride && (!s.down || Math.abs(s.ride[0][2] - p.z) <= 1)) {
       const r = C.ride(q, s, p); if (r) { release(p, ps.length); r.safe = coords(p); if (r.fork) r.holders = holders(r.fork.need, p.room); p.ride = r; changeCarry(p); }
     }
@@ -426,13 +533,19 @@ const on = {
       send(p, 'claim', { room: p.room, id: s.id, loot: slot?.loot || [], got, rev: rec.rev || 0, inv: rec.me.inv, pack: rec.me.pack });
     }
   },
-  flag(p, d) { const k = d && typeof d.k === 'string' && d.k.length <= 80 && d.k; if (!k || heldFlags.has(k) || splitFlags.has(k) || ['__proto__', 'constructor', 'prototype'].includes(k)) return; const v = d.v === undefined ? 1 : d.v === 0 || d.v === false ? 0 : d.v === true ? 1 : +d.v || 0; W.flags[k] = v; all('flag', { k, v }); },
-  me(p, d) { const m = cleanMe(d && d.me); if (!m) return; const rec = p.account; if ((d.rev ?? 0) !== (rec.rev || 0)) return; if (carried(p)) Object.assign(m, coords({ ...p, ...(p.ride?.safe || rec.me) })); else if (p.coopRoom) Object.assign(m, coords(p)); rec.me = m; if (d.read && typeof d.read === 'object') rec.read = Object.fromEntries(Object.keys(d.read).slice(0, 2000).map(k => [k.slice(0, 80), 1])); },
+  flag(p, d) { const k = d && typeof d.k === 'string' && d.k.length <= 80 && d.k; if (!k || k.startsWith('scene:') || k.startsWith('scene-light:') || heldFlags.has(k) || splitFlags.has(k) || ['__proto__', 'constructor', 'prototype'].includes(k)) return; const v = d.v === undefined ? 1 : d.v === 0 || d.v === false ? 0 : d.v === true ? 1 : +d.v || 0; W.flags[k] = v; all('flag', { k, v }); },
+  me(p, d) { if (p.restarting) return; const m = cleanMe(d && d.me); if (!m) return; const rec = p.account; if ((d.rev ?? 0) !== (rec.rev || 0)) return; if (carried(p)) Object.assign(m, coords({ ...p, ...(p.ride?.safe || rec.me) })); else if (p.coopRoom) Object.assign(m, coords(p)); rec.me = m; if (d.read && typeof d.read === 'object') rec.read = Object.fromEntries(Object.keys(d.read).slice(0, 2000).map(k => [k.slice(0, 80), 1])); },
   being(p, d) {                                      // what the Skin-Stealer took off you, which only your browser knew
     if (!d || p.caughtBy !== d.id || W.t - p.caught > 15) return; const has = piles(d.has, 0); if (!has) return;
     for (const L of Object.values(W.life)) { const b = L.list.find(b => b.id === d.id); if (b && b.wears) { b.has = [...(b.has || []), ...has]; p.caughtBy = null; return; } }
   },
   chat(p, d) { const text = String(d && d.text || '').slice(0, 200).trim(); if (text) all('chat', { id: p.id, name: p.name, text }); },
+  ping(p) { if (p.room) scenes.ping(p); },
+  'npc-ask'(p, d) { scenes.ask(p, d?.npc, d?.q); },
+  'npc-fact'(p, d) {
+    if (d?.room !== p.room) return;
+    if (d.fact === 'pack' || d.fact === 'torch' && typeof d.on === 'boolean') scenes.fact(p, d.fact, d.on);
+  },
   'voice-opt'(p, d) { if (typeof d?.on === 'boolean') entityVoice.opt(p, d.on); },
   voice(p, d) {
     const o = d && P.get(d.to);
@@ -441,7 +554,7 @@ const on = {
     }
   }
 };
-const wake = p => { p.wake = 0; W.room = p.room; D.enter(know(p.room, p)); ids(p.room); };   // the first one in a room decides who else is there
+const wake = p => { p.wake = 0; W.room = p.room; const c = know(p.room, p); D.enter(c); scenes.enter(c); ids(p.room); };   // the first one in a room decides who else is there
 const pos = (d, p) => { const o = {}; if (Number.isFinite(d.x) && Number.isFinite(d.y)) { o.x = +d.x; o.y = +d.y; o.z = Number.isFinite(d.z) ? +d.z : 0; }
   if (d.dir !== undefined) o.dir = d.dir & 7; for (const k of ['aim']) if (Number.isFinite(d[k])) o[k] = d[k]; for (const k of ['moving', 'run', 'slow', 'torch', 'safe', 'gone']) if (k in d) o[k] = !!d[k];
   if (Array.isArray(d.anim)) o.anim = [String(d.anim[0]).slice(0, 8), d.anim[1] | 0]; if (d.look === 'hazmat' || d.look === 'hazmat_pack') o.look = d.look; return o; };
@@ -470,7 +583,11 @@ process.on('SIGINT', quit); process.on('SIGTERM', quit); process.on('exit', () =
 const report = () => { if (session && process.connected) process.send({ players: players() }, () => {}); };
 const players = () => [...P.values()].filter(o => o.name).map(pub);
 const srv = http.createServer((req, res) => {
-  if (!ACH.serve(req, res)) route(req, res, DATA, () => ({ seed: W.seed, t: r2(W.t), brain: brain.connected, players: players() }));
+  if (!ACH.serve(req, res) && !S.serve(req, res)) route(req, res, DATA, () => ({ seed: W.seed, t: r2(W.t), brain: brain.connected, players: players() }));
+});
+if (testScenes) process.on('message', m => {
+  const p = P.get(m?.sceneUtter?.id);
+  if (p?.test) entityVoice.utter(p, m.sceneUtter);
 });
 let sid = 0;
 srv.on('upgrade', (req, sock, head) => {
@@ -488,14 +605,14 @@ srv.on('upgrade', (req, sock, head) => {
     }
     let m;
     try { m = JSON.parse(s); } catch { return; }
-    if (['voice-opt', 'ach', 'ach-grant', 'outfit'].includes(m?.t)) m = [m.t, m];
+    if (['voice-opt', 'ach', 'ach-grant', 'outfit', 'ping', 'npc-ask', 'npc-fact'].includes(m?.t)) m = [m.t, m];
     if (!Array.isArray(m) || !Object.hasOwn(on, m[0]) || (m[0] === 'coop' && s.length > 512) || (m[0] !== 'hello' && !p.name)) return;
     Promise.resolve().then(() => { if (!sock.destroyed && (m[0] === 'hello' || P.get(p.id) === p)) return on[m[0]](p, m[1]); })
       .catch(e => { console.error(m[0], e); sock.destroy(); });
   },
     () => { clearTimeout(deadline); if (!P.has(p.id) || P.get(p.id) !== p) return; depart(p); P.delete(p.id); report(); entityVoice.leave(p); if (p.name) { all('leave', { id: p.id }); log(`${p.name} left (${P.size} here)`); try { save(); } catch (e) { console.error(e); } } }, undefined, head);
 });
-srv.listen(PORT, session ? '127.0.0.1' : undefined, () => {
+srv.listen(PORT, session || testScenes ? '127.0.0.1' : undefined, () => {
   const ips = Object.values(require('os').networkInterfaces()).flat().filter(a => a && a.family === 'IPv4' && !a.internal).map(a => a.address);
   log(`world ${W.seed}, ${Object.keys(W.players).length} legacy saves, ${Object.keys(W.accounts).length} accounts. Open http://${ips[0] || 'localhost'}:${srv.address().port}/ on the same network`);
   if (process.send) process.send({ port: srv.address().port });

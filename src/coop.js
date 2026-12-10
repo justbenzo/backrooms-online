@@ -301,14 +301,21 @@
   };
 
   // Browser-facing state and actions. Rendering and UI are left to game.js.
+  const R = H.rhythm; R.locks = Object.create(null);
   const state = C.state = { rafts: [], splits: Object.create(null) }, local = {}, held = C.holds(), temporary = new Set();
   const online = () => H.net?.live, request = (action, d) => H.net.coop(action, d);
+  R.now = () => online() ? H.net.coopTime() : H.state.t;
   const localFlag = (k, v) => { if (v) H.state.flags[k] = 1; else delete H.state.flags[k]; };
   C.savedFlags = flags => Object.fromEntries(Object.entries(flags).filter(([k]) => !temporary.has(k)));
   C.enter = q => {
     const w = H.state; C.release(held, local, w.t, true); delete local.ride; delete local.raft; delete local.seat;
     state.rafts = online() ? [] : C.rafts(q); state.carry = null; state.holding = state.left = null; state.splits = Object.create(null);
-    for (const s of q.spots) if (s.hold && !temporary.has(s.hold)) { temporary.add(s.hold); if (!online()) delete w.flags[s.hold]; }
+    R.locks = Object.create(null);
+    const tunes = Object.entries(q.room.tunes || {});
+    for (const [k, d] of tunes) R.locks[k] = R.fresh(d);
+    for (const k of [...tunes.map(([k]) => k), ...q.spots.map(s => s.hold).filter(Boolean)]) {
+      if (!temporary.has(k)) { temporary.add(k); if (!online()) delete w.flags[k]; }
+    }
   };
   // what a lever leaves running for somebody alone: { k: flag, until, all }, on this screen's own clock
   const linger = () => { const s = state.holding && H.riders?.q?.spots.find(s => s.id === state.holding); if (s && s.alone && !(online() && H.net.others(H.state.room).length)) state.left = { k: s.hold, until: H.clock() + s.alone, all: s.alone }; };
@@ -319,7 +326,16 @@
   };
   C.use = (q, s) => {
     const w = H.state, m = w.me;
-    if (s.raft) {
+    if (s.tune) {
+      const k = s.tune, d = q.room.tunes?.[k]; if (!d) return true;
+      const lk = R.locks[k], t = R.now();
+      // Prediction only needs the struck row. Keep the server's hits intact until its reply.
+      const scratch = online() ? { ...lk, rows: lk.rows.map((r, i) => i === s.part ? { ...r, hits: [...r.hits] } : r) } : lk;
+      const { ok } = R.judge(d, scratch, s.part, t);
+      if (ok === 'hit') H.sound?.pipe && H.sound.pipe(s.part, d);
+      else H.sound?.hiss && H.sound.hiss();
+      if (online()) request('strike', { id: s.id, t });
+    } else if (s.raft) {
       if (online()) request(state.carry?.raft ? 'off' : 'board', { id: s.id });
       else if (local.raft) {
         const r = state.rafts.find(r => r.id === local.raft); Object.assign(m, C.stepOff(q, r, local)); delete local.raft; delete local.seat; state.carry = null;
@@ -355,6 +371,10 @@
     if (online()) {
       if (state.carry?.raft) request('paddle', { x: dx / Math.max(1, n), y: dy / Math.max(1, n) });
       return H.net.coopFrame(q);
+    }
+    for (const [k, d] of Object.entries(q.room.tunes || {})) {
+      const lk = R.locks[k];
+      if (R.tick(d, lk, w.t) === 'open') { w.flags[k] = lk.open; H.sound && H.sound.power(); }
     }
     C.flags(held, w.t, localFlag);
     const place = a => { const { x, y, z, heading } = a; Object.assign(m, { x, y, z }); if (heading != null) m.dir = N().dir(Math.cos(heading), Math.sin(heading)); };

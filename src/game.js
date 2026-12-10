@@ -17,14 +17,52 @@
   const live = () => H.net && H.net.live;
   const drawFront = front => H.ui.draw({ t: vt, front });
 
+  // The same scene runner uses the local player and world when playing alone.
+  const solo = { id: 'me', name: 'you' }, pings = new Map();
+  let speech, bagWas;
+  const scenePacket = (kind, d) => {
+    if ((d.room || d.at?.room) !== W.room) return;
+    if (kind === 'npc-line') { speech = d; H.entityVoice.line(d); }
+    if (kind === 'npc-card') say(d.lines);
+    if (kind === 'npc-stop') { if (speech?.e === d.e) speech = null; H.entityVoice.hush(d.e); }
+    if (kind === 'ping') pings.set(d.id, { ...d, until: vt + 2 });
+  };
+  let localScenes;
+  const makeLocalScenes = () => H.scenes?.create({
+    W, players: () => [solo], pack: () => W.me, emit: (room, kind, d) => scenePacket(kind, d),
+    flag: (k, v) => { if (v) W.flags[k] = v; else delete W.flags[k]; },
+    drop: (id, p) => { W.floor[id].push({ ...p, ...(H.items[p.i].cap && { inv: [] }) }); lay(); },
+    save: () => save(), audioTime: H.entityVoice.audioTime
+  });
+  const sceneFact = (fact, on) => {
+    if (live()) H.net.sendObject({ t: 'npc-fact', room: W.room, fact, on });
+    else localScenes?.fact(solo, fact, on);
+  };
+  const localPlayer = () => Object.assign(solo, know().me, { room: W.room, z: W.me.z, holding: Q.spots.find(s => s.id === C.state.holding) });
+  const ping = () => {
+    if (live()) H.net.sendObject({ t: 'ping' });
+    else if (localScenes) localScenes.ping(localPlayer());
+    else scenePacket('ping', { id: 'me', room: W.room });
+  };
+  const guideVisible = b => sees(b.x, b.y) && N.clear(Q, W.me.x, W.me.y, b.x, b.y);
+  const askGuide = (b, x, y) => {
+    const opts = (b.talk || []).map(q => [q, () => {
+      if (live()) H.net.sendObject({ t: 'npc-ask', npc: b.id, q });
+      else localScenes?.ask(localPlayer(), b.id, q);
+    }]);
+    H.ui.menu('Talk to ' + b.name, opts, x, y);
+  };
+
+
   H.enter = (id, at, keep) => {
+    speech = null; pings.clear(); bagWas = false;
     const was = Q && W.room !== id && !live() ? D.leave(know(), id) : null; if (Q) R.unload(Q);
     if (H.ui?.bagFrom) H.ui.bag(false);
     Q = H.compile(H.get(id)); R.load(Q); H.Q = Q; W.room = id; C.enter(Q); K.enter(Q); const m = W.me;
     const repaired = keep && C.relocate(Q, m);
     if (repaired) Object.assign(m, repaired);
     else if (!keep || blocked(m.x, m.y) || floorZ(m.x, m.y) <= -90) { const e = (at && (typeof at === 'object' ? at : Q.entries[at])) || Q.room.start || Object.values(Q.entries)[0]; Object.assign(m, { x: e.x, y: e.y, dir: e.dir || 0 }); unstick(); }
-    m.z = floorZ(m.x, m.y); anim = { k: 'idle', f: 0 }; pose = auto = ride = null; found(id, Q.room); keys.clear(); armed = false; hover = null; aim = N.turn(m.dir); ghosts = []; pw = Q.lights.map(power); slow = [...pw]; near0 = null; ray0 = [];
+    m.z = floorZ(m.x, m.y); anim = { k: 'idle', f: 0 }; pose = auto = ride = null; found(id, Q.room); keys.clear(); armed = false; hover = null; aim = N.turn(m.dir); ghosts = []; pw = Q.lights.map((l, i) => power(l, i) * D.sceneLight(Q, i, W.flags)); slow = [...pw]; near0 = null; ray0 = [];
     if (!W.floor[id]) W.floor[id] = Q.floor.map(([i, x, y, n]) => ({ i, n: n || 1, x, y, ...(H.items[i].cap ? { inv: [] } : {}) }));
     if (!live()) C.relocateFloor(Q, W.floor[id]);
     lay(); if (live()) H.net.onEnterRoom(id); else D.enter(know()); chase = was && { ...was, x: m.x, y: m.y }; camera(); if (H.ui && mode !== 'open') H.ui.title(Q.room.level, Q.room.name, !W.seen[id]); W.seen[id] = 1; dirty = 1;
@@ -34,7 +72,10 @@
   const found = (id, r) => { const l = r ? r.level : (/^l(\d+)~/.exec(id) || [])[1] !== undefined && 'LEVEL ' + /^l(\d+)~/.exec(id)[1]; if (l) { const k = 'lv:' + l; W.flags[k] = 1; H.net && H.net.onFlag(k); } };
   function unstick() { const m = W.me; if (!blocked(m.x, m.y) && floorZ(m.x, m.y) > -90) return; for (let r = .2; r < 3; r += .2) for (let a = 0; a < 12; a++) { const x = m.x + Math.cos(a * .52) * r, y = m.y + Math.sin(a * .52) * r; if (!blocked(x, y) && floorZ(x, y) > -90 && !(Q.th.wz !== undefined && floorZ(x, y) < Q.th.wz - .64)) { m.x = x; m.y = y; return; } } }
   H.mapToggle = () => { if (mode === 'play' && !end) mapOn = !mapOn; };
-  const go = (to, at) => { if (fading || end) return; talk = null; H.ui && H.ui.close(); fading = { to, at, d: -1 }; };   // a gate only fires after you have stepped off it
+  const go = (to, at) => { if (fading || end) return;
+    if (!live()) localScenes?.crossing(localPlayer(), to, Q);
+    if (live()) H.net.save();
+    talk = null; H.ui && H.ui.close(); fading = { to, at, d: -1 }; };   // a gate only fires after you have stepped off it
 
   function camera() {                                 // stationary: the whole room sits on one screen when it fits
     const [fx, fy] = px(W.me.x, W.me.y, W.me.z), b = Q.bb, cx = (b[0] + b[2] - R.VW) / 2, cy = (b[1] + b[3] - R.VH) / 2, mx = Math.max(0, (b[2] - b[0] - R.VW) / 2 + (b[2] - b[0] > R.VW ? 12 : 0)), my = Math.max(0, (b[3] - b[1] - R.VH) / 2 - 10);
@@ -72,7 +113,7 @@
       near: [{ key: 'floor', name: 'Floor', icon: G.floor, list: pile().filter(p => dist(p) < B.REACH) }, ...Q.spots.filter(s => s.store && canUse(s) && (!s.split || !live() || C.state.splits[s.id]?.done)).sort((a, b) => dist(a) - dist(b)).map(s => ({ key: s.id, name: H.nameOf(s), icon: G.store, list: inside(s), cap: s.store.cap }))] };
   };
   const hold = k => { const h = H.holds(); return [...h.mine, ...h.near].find(q => q.key === k); };
-  const moved = ok => { if (!ok) return; lay(); dirty = 1; H.sound && H.sound.rustle(); };
+  const moved = ok => { if (!ok) return; lay(); dirty = 1; if (live() && ghosts.some(b => b.k === 'guide')) H.net.save(); H.sound && H.sound.rustle(); };
   const raw = (h, row) => h.key === 'floor' ? [pile(), pile().indexOf(h.list[row])] : [h.list, row];   // the floor tab is a filtered view
   H.shift = (from, row, to, n) => {
     if (C.state.claim) return 0;
@@ -109,36 +150,49 @@
   function use(s) {
     if (fading || talk || end || C.state.claim || C.state.carry && !s.raft) return; if (s.pile) { const i = hold('floor').list.indexOf(s.pile); face(s.pile.x, s.pile.y); if (s.pile.i === 'suitcase') { H.unpack(s.pile); return; } if (H.items[s.pile.i].wear && !W.me.pack) H.wear('floor', i); else H.grab('floor', i); return; }
     face(s.mx ?? s.x, s.my ?? s.y); const F = W.flags; dirty = 1;
+    if (s.tune) {
+      const m = W.me;
+      if (canUse(s) && (!s.need || lit(s.need)) && N.walkable(Q, m.x, m.y) && N.clear(Q, m.x, m.y, s.x, s.y) && Math.abs(m.z - N.floor(Q, m.x, m.y)) <= .65) {
+        C.use(Q, s); pose = auto = null;
+      }
+      return;
+    }
     if (s.takes) { if (!F[s.flag] && B.spend(W.me, s.takes)) { F[s.flag] = 1; H.net && H.net.onFlag(s.flag); H.sound && H.sound.power(); say(s.done); } else say(F[s.flag] ? s.done : s.say); return; }
-    if (s.need && !F[s.need]) { H.sound && H.sound.rattle(); say(s.shut); return; }
+    if (s.need && !lit(s.need)) { H.sound && H.sound.rattle(); say(s.shut); return; }
     if (s.key && !F[s.id]) { if (!B.count(W.me, s.key)) { H.sound && H.sound.rattle(); say(s.shut); return; } F[s.id] = 1; H.net && H.net.onFlag(s.id); H.ui.toast(`${H.items[s.key].name} turns`); }
-    if ((!s.ride || s.smooth) && C.use(Q, s)) { pose = auto = null; if (s.hold) { C.state.left = null; H.sound && H.sound.rattle(); if (C.state.holding && !W.read[s.id] && s.say) { W.read[s.id] = 1; say(s.say); } } return; }
+    if ((!s.ride || s.smooth) && C.use(Q, s)) { pose = auto = null; if (s.hold) { if (!live() && C.state.holding) sceneFact('held'); C.state.left = null; H.sound && H.sound.rattle(); if (C.state.holding && !W.read[s.id] && s.say) { W.read[s.id] = 1; say(s.say); } } return; }
     if (s.store) { H.sound && H.sound.rustle(); H.ui.bag(true, s.id); return; }
     if (s.sets) { W.flags[s.sets] = s.lasts ? W.t + s.lasts : 1; H.net && H.net.onFlag(s.sets, W.flags[s.sets]); H.sound && H.sound.power(); if (s.say) say(s.say); return; }
     if (s.ride) { const on = () => mount(s); if (s.say && !W.read[s.id]) { W.read[s.id] = 1; say(s.say, on); } else on(); return; }
     const leave = () => { if (!s.to) return; H.sound && H.sound.door(); if (s.to[0] === '@') { const [to, at] = outOfCase(s); go(to, at); } else go(s.to, s.at); };
     if (s.say) { W.read[s.id] = 1; say(s.say, leave); } else leave();
   }
-  const verb = s => s.pile ? s.pile.i === 'suitcase' ? 'Climb in' : (H.items[s.pile.i].wear && !W.me.pack ? 'Wear' : 'Take') : s.verb || (s.hold ? 'Hold' : s.takes ? 'Look' : s.store ? 'Search' : s.to ? 'Go through' : s.ride ? 'Climb' : 'Look');
+  const verb = s => s.npc ? 'Talk' : s.pile ? s.pile.i === 'suitcase' ? 'Climb in' : (H.items[s.pile.i].wear && !W.me.pack ? 'Wear' : 'Take') : s.verb || (s.tune ? 'Strike' : s.hold ? 'Hold' : s.takes ? 'Look' : s.store ? 'Search' : s.to ? 'Go through' : s.ride ? 'Climb' : 'Look');
   const verbs = s => {
     if (s.pile) { const i = hold('floor').list.indexOf(s.pile); return H.itemVerbs('floor', i, 'near'); }
-    const v = [[verb(s), () => use(s)]]; if ((s.store || s.hold || s.smooth) && s.say) v.push(['Look', () => { face(s.x, s.y); W.read[s.id] = 1; say(s.say); }]);
+    const v = [[verb(s), () => use(s)]]; if ((s.store || s.hold || s.smooth || s.tune) && s.say) v.push(['Look', () => { face(s.x, s.y); W.read[s.id] = 1; say(s.say); }]);
     if (s.takes && !W.flags[s.flag] && B.count(W.me, s.takes)) v[0] = [`Use ${H.items[s.takes].name.toLowerCase()}`, v[0][1]]; return v;
   };
-  const label = s => s.pile ? H.items[s.pile.i].name + (s.pile.n > 1 ? ' x' + s.pile.n : '') : H.nameOf(s);
+  const label = s => s.npc ? s.npc.name : s.pile ? (s.pile.name || H.items[s.pile.i].name) + (s.pile.n > 1 ? ' x' + s.pile.n : '') : H.nameOf(s);
   function pick(vx, vy) {                             // what is under the cursor, to the pixel, with a little slack
     const sx = vx + cam[0], sy = vy + cam[1], P = Q.pos, w = (x, y) => x < 0 || y < 0 || x >= Q.PW || y >= Q.PH ? 64 : P[(y * Q.PW + x) * 4 + 3];
+    const guide = ghosts.filter(b => b.k === 'guide' && b.talk?.length && (b.a ?? 1) > .15 && guideVisible(b))
+      .sort((a, b) => b.x + b.y - a.x - a.y).find(b => {
+        const [x, y] = px(b.x, b.y, b.z), A = g.LOOKS.hazmat;
+        return Math.abs(sx - x) <= 12 && sy >= y - A.ay && sy <= y + 3;
+      });
+    if (guide) return { npc: guide, x: guide.x, y: guide.y, r: 5.55 };
     let best = null; for (const t of things) { if (t.seen === false) continue; const x = sx - t.a, y = sy - t.b; if (x < -2 || y < -2 || x > 17 || y > 17) continue; const art = H.items[t.pile.i].art, on = [-2, -1, 0, 1, 2].some(a => [-2, -1, 0, 1, 2].some(b => ((art[y + b] || '')[x + a] || '.') !== '.')); if (!on) continue; const i = (Math.max(0, Math.min(Q.PH - 1, sy)) * Q.PW + Math.max(0, Math.min(Q.PW - 1, sx))) * 4; if (!(P[i + 3] & 64) && P[i] + P[i + 1] > t.x + t.y + .55 && P[i + 2] > t.z + .06) continue; if (!best || t.x + t.y > best.x + best.y) best = t; }
     if (best) return best;
     const raft = C.spot(); if (raft) { const [x, y] = px(raft.x, raft.y, raft.raft.z); if (Math.abs(sx - x) <= H.HW && Math.abs(sy - y) <= H.HH + 3) return raft; }
     for (const r of [0, 1, 2, 3]) for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const s = w(sx + a * r, sy + b * r) >> 7; if (s) return Q.spots[s - 1]; }
     return null;
   }
-  function click(x, y, right) { if (pose) { up(); return; } const s = pick(x, y); if (right && !H.touch && (!s || !canUse(s))) { held = true; return; } if (!s) return; if (!canUse(s)) { H.ui.toast('Too far away'); return; } if (s.wardrobe && H.closet) { face(s.mx ?? s.x, s.my ?? s.y); H.closet.open(s); if (H.closet.on) H.reachClose(s, H.closet.close); return; } if (right) H.ui.menu(label(s), verbs(s), x, y); else use(s); }
+  function click(x, y, right) { if (pose) { up(); return; } const s = pick(x, y); if (right && !H.touch && (!s || !canUse(s))) { held = true; return; } if (!s) return; if (!canUse(s)) { H.ui.toast('Too far away'); return; } if (s.npc) { face(s.x, s.y); askGuide(s.npc, x, y); return; } if (s.wardrobe && H.closet) { face(s.mx ?? s.x, s.my ?? s.y); H.closet.open(s); if (H.closet.on) H.reachClose(s, H.closet.close); return; } if (right) H.ui.menu(label(s), verbs(s), x, y); else use(s); }
   const act = () => { if (pose || auto) up(); else if (talk) H.ui.next(); else if (C.state.carry?.raft) { const s = C.spot(); if (s) use(s); } else if (near) use(near); };
 
   // ---- the suitcase: set it down, climb in. It stays where it was put, and you come out there
-  const busy = () => ghosts.find(b => dist(b) < 8 || ['hunt', 'rush', 'creep', 'turn'].includes(b.mode));
+  const busy = () => ghosts.find(b => !b.staged && (dist(b) < 8 || ['hunt', 'rush', 'creep', 'turn'].includes(b.mode)));
   H.caseWhy = () => Q.room.nocase || Q.room.vast ? 'There is nowhere here it will stand open.' : busy() ? 'The zip will not move. Something is close enough to hear it.' : know().out ? 'You cannot find the zip in the dark.' : null;
   H.unpack = p => { if (fading || talk || end || C.state.claim) return; const why = H.caseWhy(); if (why) { H.sound && H.sound.rattle(); say(why); return; } C.stopHolding(); W.case = { room: W.room, x: p.x, y: p.y }; H.sound && H.sound.rustle(); go('case-inside', 'in'); };
   const theCase = () => { const c = W.case, l = c && W.floor[c.room]; return l ? l.find(q => q.i === 'suitcase') : null; };
@@ -184,6 +238,7 @@
     if (l.mode === 'steady') return 1 + .015 * Math.sin(t * 31 + i * 5);
     if (l.mode === 'pulse') return .75 + .25 * Math.sin(t * .9 + i);
     if (l.mode === 'glint') return glint(i, t);
+    if (l.mode === 'tune' || l.mode === 'tuneok') return tuneLit(l);
     if (l.mode === 'sway') return .86 + .14 * Math.sin(t * .7 + i * 2);
     if (t > s.n) { const bad = l.mode === 'dying'; if (s.v > .5) { s.v = H.hash(t * 60, i) < .5 ? .12 : .45; s.n = t + .03 + Math.random() * .09; } else { s.v = 1; s.n = t + (Math.random() < .4 ? .05 : bad ? .4 : 2.5) + Math.random() * (bad ? 1.2 : 6); if (bad && Math.random() < .3) { s.v = .05; s.n = t + .5 + Math.random() * 1.4; } } }
     return s.v;
@@ -199,6 +254,15 @@
     G.at.forEach(([t0], n) => { if (Q.gl[n] !== i) return; const d = (now - t0 + G.len) % G.len; if (d < 2) v = Math.max(v, d < .12 ? d / .12 : Math.exp(-(d - .12) / .45)); });
     return v;
   }
+  // a rhythm lock. The row light lights the amber bulbs of the steps its pipe plays: dim between them, a flash on each, so you open the valve on the flash.
+  // The pipe's green lamp (mode 'tuneok') is on while its part is in: played clean this loop or still echoing. Open, every lamp is on
+  function tuneLit(l) {
+    const R = H.rhythm, d = Q.room.tunes?.[l.tune]; if (!d) return 0; const lk = (R.locks || (R.locks = {}))[l.tune] || (R.locks[l.tune] = R.fresh(d)), t = R.now ? R.now() : W.t;
+    const st = R.step(d, t), row = lk.rows[l.part]; if (!row) return 0;
+    if (l.mode === 'tuneok') return lit(l.tune) || row.clean === st.loop || (row.clean < st.loop && R.sounding(d, lk, l.part, st.loop)) ? 1 : row.loop === st.loop && row.hits.length ? .35 : 0;
+    if (lit(l.tune)) return .5;
+    const want = R.wants(d, lk, l.part, st.step); return .07 + (want ? Math.max(0, 1 - st.phase * 1.6) * 1.3 : 0);
+  }
   // the Hub's lights sometimes turn red together for a while. From the clock, so everyone sees it at once
   const redden = dt => { const n = Math.floor(W.t / 50), f = W.t / 50 - n, on = H.hash(n, 7, W.seed ^ 5) < .2 && f > .35 && f < .75; Q.red = (Q.red || 0) + ((on ? 1 : 0) - (Q.red || 0)) * Math.min(1, dt * .9); for (const l of Q.lights) if (l.kind === 'strip') { l.c0 = l.c0 || l.c; l.c = l.c0.map((v, j) => v + ([1, .16, .10][j] - v) * Q.red); } };
   const lit = k => { const v = W.flags[k]; return v === 1 || v === true || v > W.t; };   // a switch with `lasts` sets a flag until a time
@@ -212,8 +276,8 @@
   const beam = (x, y) => { const k = lamp(); if (!k) return 0; const r = Math.hypot(x - W.me.x, y - W.me.y); if (r > BEAM[0]) return 0; const a = N.apart(aim, Math.atan2(y - W.me.y, x - W.me.x)); return a > BEAM[1] || !clearTo(x, y, 1) ? 0 : k * (1 - r / BEAM[0]) ** 2 * (1 - (a / BEAM[1]) ** 2) * 1.5; };
   const sees = (x, y) => { if (!Q.th.view || vk < .2) return true; const r = Math.hypot(x - W.me.x, y - W.me.y); return r < 2.1 || clearTo(x, y, 0) && (r < 3 || N.apart(aim, Math.atan2(y - W.me.y, x - W.me.x)) < 1.9); };
   H.torch = () => {
-    const m = W.me; if (pose || end || mode !== 'play') return; H.sound && H.sound.tick(); dirty = 1; if (m.on) { m.on = 0; return; } if (!B.count(m, 'torch')) { H.ui.toast('You have no flashlight'); return; }
-    if (m.lamp <= 0) { if (!B.spend(m, 'battery')) { H.ui.toast('Dead. It needs a battery'); return; } m.lamp = CELL; H.ui.toast('New battery'); } m.on = 1;
+    const m = W.me; if (pose || end || mode !== 'play') return; H.sound && H.sound.tick(); dirty = 1; if (m.on) { m.on = 0; sceneFact('torch', false); return; } if (!B.count(m, 'torch')) { H.ui.toast('You have no flashlight'); return; }
+    if (m.lamp <= 0) { if (!B.spend(m, 'battery')) { H.ui.toast('Dead. It needs a battery'); return; } m.lamp = CELL; H.ui.toast('New battery'); } m.on = 1; sceneFact('torch', true);
   };
 
   // ---- sitting down, hiding, getting up
@@ -244,6 +308,8 @@
 
   function tick(dt) {
     advance(dt);
+    if (mode === 'play' && H.ui.bagOn && !bagWas) sceneFact('pack');
+    bagWas = H.ui.bagOn;
     const from = H.ui.bagFrom;
     if (from && !H.holds().near.some(h => h.key === from)) H.ui.bag(false);
     for (const rule of [...reach]) if (reach.has(rule) && (rule.q !== Q || !canUse(rule.spot))) { reach.delete(rule); rule.close(); }
@@ -251,21 +317,22 @@
   function advance(dt) {
     vt += dt; if (mode === 'open') { opening(dt); return; } if (intro && intro.left !== null) intro.tick(dt); if (paused) return;
     W.t += dt; const m = W.me; if (mode === 'menu') { const was = sign; sign += dt; if (was < 0 && sign >= 0 && H.sound) H.sound.power(); } else { W.play += dt; pan = Math.max(0, pan - dt / 1.9); idle += dt; }
-    pw = Q.lights.map(power); if (Q.room.redshift) redden(dt); pw.forEach((v, i) => { slow[i] = (slow[i] ?? v) + (v - (slow[i] ?? v)) * Math.min(1, dt * 2.2); });
+    pw = Q.lights.map((l, i) => power(l, i) * D.sceneLight(Q, i, W.flags)); if (Q.room.redshift) redden(dt); pw.forEach((v, i) => { slow[i] = (slow[i] ?? v) + (v - (slow[i] ?? v)) * Math.min(1, dt * 2.2); });
     if (end) { end.t += dt; if (!end.done && end.t > 1.95) { end.done = 1; H.enter(end.to); tuck(); pose.k = 'sleep'; pan = 0; vk = 0; } if (end.t > end.len) { end = null; fade = 0; fading = { d: 1 }; up(); save(); } else return; }
     if (fading && !(intro && intro.left !== null)) { fade += fading.d * dt * 2.6; if (fade <= 0 && fading.d < 0) { fade = 0; H.enter(fading.to, fading.at); fading.d = 1; } if (fade >= 1 && fading.d > 0) { fade = 1; fading = null; } }
     let ix = joy.x, iy = joy.y; const on = (...k) => k.some(q => keys.has(q)); if (on('ArrowLeft', 'KeyA')) ix--; if (on('ArrowRight', 'KeyD')) ix++; if (on('ArrowUp', 'KeyW')) iy--; if (on('ArrowDown', 'KeyS')) iy++;
     const started = mode === 'play', push = Math.hypot(joy.x, joy.y), asked = started && Math.hypot(ix, iy) > .01; if (asked) { idle = 0; if (auto) auto = null; if (pose && (pose.k === 'sleep' || pose.k === 'hide')) up(); }
     if (idle > AFK && !C.state.carry && !pose && !auto && !talk && !fading && !H.ui.bagOn) { idle = 0; settle(N.rest(Q, m, !!Q.th.risk)); }
     if (ride && started && !end) { riding(dt); m.z = ride ? m.z : floorZ(m.x, m.y); camera(); hover = null; return; }
-    const free = started && !talk && !pose && !(fading && fading.d < 0), wary = held || H.touch && push > .05 && push < .62 && ghosts.some(b => b.sure > .5), run = !wary && !auto && (on('ShiftLeft', 'ShiftRight') || push > .92);
+    const free = started && !talk && !pose && !(fading && fading.d < 0), wary = held || H.touch && push > .05 && push < .62 && ghosts.some(b => b.k !== 'guide' && b.sure > .5), run = !wary && !auto && (on('ShiftLeft', 'ShiftRight') || push > .92);
     let dx = free ? ix + iy : 0, dy = free ? iy - ix : 0;
     if (auto && free) { const p = auto.pts[auto.k], x = p && p[0] - m.x, y = p && p[1] - m.y; if (!p || auto.n++ > 900) sit(auto.p); else if (Math.hypot(x, y) < .07) auto.k++; else { dx = x; dy = y; } }
     paddling = Math.hypot(dx, dy) > .01; const carried = started && C.frame(Q, dt, dx, dy); flow(carried, dt); if (carried) dx = dy = 0;
     // where you are looking: the cursor when it matters, otherwise where you are going
-    const [fx, fy] = px(m.x, m.y, m.z), seen = ghosts.filter(b => b.sure > .5).sort((a, b) => dist(a) - dist(b))[0]; let want = N.turn(m.dir); if (started && !pose) { if (!H.touch && mouse.x >= 0 && (held || lamp())) { const u = (mouse.x + cam[0] - fx) / H.HW, v = (mouse.y + cam[1] - fy + 18) / H.HH; if (Math.hypot(u, v) > .4) want = Math.atan2(v - u, u + v); } else if (wary && H.touch && seen) want = Math.atan2(seen.y - m.y, seen.x - m.x); }
+    const [fx, fy] = px(m.x, m.y, m.z), seen = ghosts.filter(b => b.k !== 'guide' && b.sure > .5).sort((a, b) => dist(a) - dist(b))[0]; let want = N.turn(m.dir); if (started && !pose) { if (!H.touch && mouse.x >= 0 && (held || lamp())) { const u = (mouse.x + cam[0] - fx) / H.HW, v = (mouse.y + cam[1] - fy + 18) / H.HH; if (Math.hypot(u, v) > .4) want = Math.atan2(v - u, u + v); } else if (wary && H.touch && seen) want = Math.atan2(seen.y - m.y, seen.x - m.x); }
     aim += Math.atan2(Math.sin(want - aim), Math.cos(want - aim)) * Math.min(1, dt * 11);
     const l = Math.hypot(dx, dy), wade = Q.th.wz !== undefined && m.z < Q.th.wz - .05; let moved = 0, back = 1;
+    const before = { x: m.x, y: m.y };
     if (l > .01) { const k = Math.min(auto ? l : 9, (run ? 5.6 : wary ? 1.75 : 3.1) * (wade ? .62 : 1) * dt) / l; moved = move(dx * k, dy * k); if (!wary) m.dir = N.dir(dx, dy); }
     let drift = 0;
     if (started && !pose && !carried && Q.room.flows) {
@@ -290,10 +357,14 @@
     // anyone else
     if (live()) H.net.onTick({ ...know().me, z: m.z, dir: m.dir, anim: [anim.k, anim.c || 0], look: look(), gone: !started || !!(end || fading) });
     else if (started && !fading) {
-      const c = know(); D.tick(dt, c, heard); if (end) return;
+      const c = know();
+      if (localScenes) {
+        localScenes.enter(c); localScenes.walked(localPlayer(), before, Q, dt); localScenes.tick(c, dt);
+      }
+      D.tick(dt, c, heard); if (end) return;
       if (chase && W.t > chase.at) { if (W.room === chase.to) D.add(c, 'stealer', [chase.x, chase.y], { ...chase.b, x: chase.x, y: chase.y, z: floorZ(chase.x, chase.y), mode: 'hunt', saw: W.t, last: [m.x, m.y], a: 0 }); chase = null; H.sound && H.sound.door(); }
     }
-    let dread = 0; ghosts = D.list(W); for (const b of ghosts) { const d = dist(b); b.sure = Math.max(0, Math.min(1, (b.sure || 0) + (sees(b.x, b.y) ? 5 : -4) * dt)); if (b.k === 'smiler') dread = Math.max(dread, (b.a || 0) * (b.mode === 'rush' ? 1 : b.mode === 'creep' ? .5 : .2) * Math.max(0, 1 - d / 12)); else { if (b.mode === 'hunt' || b.mode === 'turn') dread = Math.max(dread, .8); b.foot = (b.foot || 0) + (b.went || 0); if (b.foot > 1.3) { b.foot = 0; H.sound && d < 12 && H.sound.foot(Q.th.step, b.mode === 'hunt', 0, 1.1 * (1 - d / 12)); } } }
+    let dread = 0; ghosts = D.list(W); for (const b of ghosts) { const d = dist(b); b.sure = Math.max(0, Math.min(1, (b.sure || 0) + ((b.k === 'guide' ? guideVisible(b) : sees(b.x, b.y)) ? 5 : -4) * dt)); if (b.k === 'smiler') dread = Math.max(dread, (b.a || 0) * (b.mode === 'rush' ? 1 : b.mode === 'creep' ? .5 : .2) * Math.max(0, 1 - d / 12)); else { if (b.mode === 'hunt' || b.mode === 'turn') dread = Math.max(dread, .8); b.foot = (b.foot || 0) + (b.went || 0); if (b.foot > 1.3) { b.foot = 0; H.sound && d < 12 && H.sound.foot(Q.th.step, b.mode === 'hunt', 0, 1.1 * (1 - d / 12)); } } }
     if (H.sound) H.sound.dread(started ? dread : 0);
     near = null; let bd = 9, inGate = false;
     for (const s of Q.spots) { if (s.gate) { const q = s.gate; if (m.x > q[0] && m.y > q[1] && m.x < q[2] && m.y < q[3]) { inGate = true; if (armed && !fading && started && !carried) go(s.to, s.at); } continue; } const d = dist(s); if (d < s.r && d < bd) { bd = d; near = s; } }
@@ -328,11 +399,11 @@
   const frameState = () => {
     const A = g.LOOKS[look()], m = W.me, [fx, fy] = px(m.x, m.y, m.z), on = Q.th.fails ? share() : 1, amb = Q.th.amb.map(c => c * (.26 + .74 * on)), ok = canUse(hover), hs = hover && !hover.pile ? Q.spots.indexOf(hover) + 1 : 0, k = lamp(); Q.lights.forEach((l, i) => { const t = vis(l, m.x, m.y, Math.max(m.z, 0) + 1.2); vs[i] += (t - vs[i]) * .3; });
     const glow = Q.th.sight || (on < .98 ? [.060, .062, .070, 3.6].map((v, i) => i < 3 ? v * (1 - on) : v) : null);
-    const folk = ghosts.filter(b => (b.a ?? 1) * (b.sure || 0) > .03).map(b => { const v = D.look(b, vt), t = b.k === 'smiler' ? 0 : beam(b.x, b.y); return { ...v, x: b.x, y: b.y, z: b.z, foot: px(b.x, b.y, b.z), a: (b.a ?? 1) * b.sure * (b.k === 'smiler' && lamp() && beam(b.x, b.y) > .3 ? .55 : 1), vis: Q.lights.map(l => vis(l, b.x, b.y, Math.max(b.z, 0) + 1.2)), plus: [t * 1.0, t * .94, t * .8].map(q => q * 1.5 + (1 - on) * .02) }; });
+    const folk = ghosts.filter(b => (b.a ?? 1) * (b.sure || 0) > .03).map(b => { const v = D.look(b, vt), t = b.k === 'smiler' ? 0 : beam(b.x, b.y); return { ...v, being: b.id, x: b.x, y: b.y, z: b.z, foot: px(b.x, b.y, b.z), a: (b.a ?? 1) * b.sure * (b.k === 'smiler' && lamp() && beam(b.x, b.y) > .3 ? .55 : 1), vis: Q.lights.map(l => vis(l, b.x, b.y, Math.max(b.z, 0) + 1.2)), plus: [t * 1.0, t * .94, t * .8].map(q => q * 1.5 + (1 - on) * .02 + (b.lamp ? .12 : 0)) }; });
     if (live()) for (const o of H.net.others(W.room)) {
       o.sure = Math.max(0, Math.min(1, (o.sure || 0) + (sees(o.x, o.y) ? .3 : -.25))); if (o.sure < .03) continue;
       const A2 = g.LOOKS[o.look] || g.LOOKS.hazmat, t = beam(o.x, o.y), p = K.pose(Q, o.id, o, vt);
-      folk.push({ look: H.dress(p ? p.look : o.look, o.outfit), ride: p ? p.ride : 0, cell: p ? p.cell : [(A2[o.anim[0]] || A2.idle)[0] + (o.anim[1] || 0), o.dir], x: o.x, y: o.y, z: o.z + (p ? p.lift : 0), foot: px(o.x, o.y, o.z + (p ? p.lift : 0)), a: o.sure, vis: Q.lights.map(l => vis(l, o.x, o.y, Math.max(o.z, 0) + 1.2)), plus: [t, t * .94, t * .8].map(q => q * 1.5), tint: H.dressTint(o.outfit, o.tint), name: o.name, col: o.col, outfit: o.outfit });
+      folk.push({ look: H.dress(p ? p.look : o.look, o.outfit), ride: p ? p.ride : 0, cell: p ? p.cell : [(A2[o.anim[0]] || A2.idle)[0] + (o.anim[1] || 0), o.dir], x: o.x, y: o.y, z: o.z + (p ? p.lift : 0), foot: px(o.x, o.y, o.z + (p ? p.lift : 0)), a: o.sure, vis: Q.lights.map(l => vis(l, o.x, o.y, Math.max(o.z, 0) + 1.2)), plus: [t, t * .94, t * .8].map(q => q * 1.5), tint: H.dressTint(o.outfit, o.tint), name: o.name, col: o.col, player: o.id, outfit: o.outfit });
     }
     const mine = K.pose(Q, 'me', { look: look(), x: m.x, y: m.y, dir: m.dir, carry: C.state.carry, raft: C.state.carry?.raft, seat: C.state.carry?.seat || 0, busy: C.state.carry?.raft ? paddling : undefined }, vt); folk.push(...K.things(Q, vt, Math.min(.1, Math.max(0, vt - drawn)), m, W.flags, px, (x, y, z) => Q.lights.map(l => vis(l, x, y, z)), C.state.carry?.raft)); drawn = vt;
     const wear = live() && H.outfit ? H.outfit.mine() : null;
@@ -340,12 +411,74 @@
       rays: near0 ? rays : null, view: [near0 ? (Q.th.view || 0) * vk : 0, aim, 0, 0], torch: [aim, near0 ? k : 0, ...BEAM], folk,
       things: things.filter(t => t.seen !== false).map(t => { const b = beam(t.x, t.y) * .9; return { ...t, sx: t.a - cam[0], sy: t.b - cam[1], hot: t === hover ? (ok ? 2 : 1) : 0, L: [0, 1, 2].map(c => amb[c] * 1.8 + b + (glow ? glow[c] * Math.max(0, 1 - dist(t) / glow[3]) ** 2 : .05) + t.w.reduce((s, w, i) => s + w * pw[i] * Q.lights[i].c[c], 0)) }; }) };
   };
+  const headAt = b => { const [x, y] = px(b.x, b.y, b.z ?? 0); return [x - cam[0], y - cam[1] - g.LOOKS.hazmat.ay]; };
+  function sceneUI(frame) {
+    const actors = D.list(W);
+    let line = speech;
+    for (const b of actors) if (b.say && (!line || b.say.id > line.say.id)) line = { e: b.id, name: b.name, say: b.say };
+    const b = line && actors.find(b => b.id === line.e);
+    const bubble = line && W.t < line.say.end + 4 && {
+      ...line.say, speaker: line.e, name: line.name, elapsed: Math.max(0, W.t - line.say.at),
+      anchor: b && guideVisible(b) && (b.a ?? 1) > .15 ? headAt(b) : null
+    };
+    const peers = live() ? H.net.others(W.room) : [];
+    const marks = [];
+    for (const [id, p] of pings) {
+      if (vt >= p.until) { pings.delete(id); continue; }
+      const at = id === (live() ? H.net.id : 'me') ? W.me : peers.find(o => o.id === id) || p;
+      if (Number.isFinite(at.x) && guideVisible(at)) marks.push(headAt(at));
+    }
+    const placed = o => ({
+      x: o.foot[0] - cam[0], y: o.foot[1] - cam[1] - (g.LOOKS[o.look] || g.LOOKS.hazmat).ay + 3,
+      a: o.a * frame.fade
+    });
+    const names = frame.folk.filter(o => o.name).map(o => ({
+      ...placed(o), name: o.name, col: o.col, guide: o.guide
+    }));
+    const speakers = [], threshold = H.voiceThreshold;
+    const add = (speaker, level, figure) => {
+      if (level > threshold) speakers.push({ ...speaker, level, head: figure && placed(figure) });
+    };
+    const sending = H.voice.sending || H.entityVoice.sending;
+    const micLevel = Math.max(H.voice.myLevel(), H.entityVoice.myLevel());
+    add({ col: H.net.col }, micLevel, { foot: frame.foot, look: frame.look, a: 1 });
+    for (const o of live() ? H.net.others() : []) {
+      const level = H.voice.level(o.id);
+      if (level <= threshold) continue;
+      const figure = frame.folk.find(f => f.player === o.id && guideVisible(f));
+      add({ name: o.name, label: figure?.name, col: o.col }, level, figure);
+    }
+    const lines = new Map();
+    for (const b of actors) {
+      if (b.k === 'guide' && b.say && W.t >= b.say.at && W.t < b.say.end) {
+        lines.set(b.id, { name: b.name, level: .035 + .02 * Math.sin(vt * 21), room: W.room });
+      }
+    }
+    if (speech && W.t >= speech.say.at && W.t < speech.say.end && !lines.has(speech.e)) {
+      lines.set(speech.e, { name: speech.name, level: .035 + .02 * Math.sin(vt * 21), room: W.room });
+    }
+    const playback = new Map();
+    for (const sound of H.entityVoice.speakers()) {
+      const prior = playback.get(sound.id);
+      if (!prior || prior.level < sound.level) playback.set(sound.id, sound);
+    }
+    for (const [id, sound] of playback) lines.set(id, { ...lines.get(id), ...sound });
+    for (const [id, sound] of lines) {
+      if (sound.level <= threshold) continue;
+      const cast = W.life[sound.room]?.list.find(actor => actor.id === id);
+      const figure = sound.room === W.room && frame.folk.find(f => f.being === id && guideVisible(f));
+      const guide = cast?.k === 'guide' || (!cast && typeof id === 'string' && id.startsWith('scene:'));
+      add({ id, name: sound.name || cast?.name || D.KINDS[cast?.k]?.name || (guide ? 'Guide' : 'Skin-Stealer'),
+        label: figure?.name, guide, hostile: !guide }, sound.level, figure);
+    }
+    return { bubble, pings: marks, names, speakers, sending, micLevel };
+  }
   function draw() {
     const started = mode === 'play', where = { level: Q.room.level, name: Q.room.name, time: W.play };
     if (mode === 'open') { intro.draw(zoom); drawFront({ open: 1, since: intro.t, shown: intro.shown, bars: intro.bars, hold: press.v, nudge: vt - press.at, t: vt }); cursor('point'); return; }
     const frame = frameState(); if (intro.left !== null) intro.draw(zoom); else R.draw(Q, frame); if (!H.ui) return; if (!started || paused) { drawFront({ title: sign >= 0 ? sign : null, bars: intro.bars, pause: paused, saved, where, t: vt }); cursor('point'); return; }
     const s = near && near !== hover && !talk && !fading && !pose && !H.ui.bagOn ? near : null, p = s && (s.pile ? px(s.x, s.y, s.z + .9) : px(s.mx ?? s.x, s.my ?? s.y, s.z)), ok = canUse(hover), m = W.me, left = Math.ceil(m.lamp / 60);
-    H.ui.draw({ names: frame.folk.filter(o => o.name).map(o => ({ name: o.name, col: o.col, x: o.foot[0] - cam[0], y: o.foot[1] - cam[1] - (g.LOOKS[o.look] || g.LOOKS.hazmat).ay + 3, a: o.a * frame.fade })), map: mapOn && { room: W.room, me: [m.x, m.y], t: vt, case: Object.entries(W.floor).flatMap(([r, l]) => l.filter(q => q.i === 'suitcase').map(q => ({ room: r, x: q.x, y: q.y })))[0] }, mark: p && [p[0] - cam[0], p[1] - cam[1]], t: vt, end, rest: !!pose, torch: B.count(m, 'torch') ? { on: m.on, k: m.lamp / CELL, left: m.lamp > 0 ? `about ${left} min left` : 'no battery' } : null, stays: stays(), stick: joy.on && { x: joy.ox, y: joy.oy, dx: joy.dx, dy: joy.dy }, tip: hover && { t: label(hover), sub: !ok ? 'Too far away' : hover.to && W.seen[hover.to] ? 'To ' + H.get(hover.to).name.toLowerCase() : verb(hover), off: !ok } }); cursor(H.ui.over() ? 'point' : hover ? (ok ? 'use' : 'far') : 'point');
+    H.ui.draw({ ...sceneUI(frame), map: mapOn && { room: W.room, me: [m.x, m.y], t: vt, case: Object.entries(W.floor).flatMap(([r, l]) => l.filter(q => q.i === 'suitcase').map(q => ({ room: r, x: q.x, y: q.y })))[0] }, mark: p && [p[0] - cam[0], p[1] - cam[1]], t: vt, end, rest: !!pose, torch: B.count(m, 'torch') ? { on: m.on, k: m.lamp / CELL, left: m.lamp > 0 ? `about ${left} min left` : 'no battery' } : null, stays: stays(), stick: joy.on && { x: joy.ox, y: joy.oy, dx: joy.dx, dy: joy.dy }, tip: hover && { t: label(hover), sub: !ok ? 'Too far away' : hover.to && W.seen[hover.to] ? 'To ' + H.get(hover.to).name.toLowerCase() : verb(hover), off: !ok } }); cursor(H.ui.over() ? 'point' : hover ? (ok ? 'use' : 'far') : 'point');
   }
 
   // ---- cursor: drawn at the game's own pixel size
@@ -363,9 +496,10 @@
 
   // ---- saving: this browser only, and the game still runs where storage is not allowed
   function save() { dirty = 0; if (H.net && H.net.used) { H.net.save(); return; } if (H.TEST && !H.TEST_SAVE) return; try { localStorage.setItem(SAVE, JSON.stringify({ ...W, flags: C.savedFlags(W.flags) })); } catch (e) { } }
-  function load() { if (H.TEST && !H.TEST_SAVE) return false; try { const s = JSON.parse(localStorage.getItem(SAVE)); if (!s || s.v !== W.v) return false; H.world(s.seed); if (!H.get(s.room)) return false; for (const l of [s.me.inv, s.me.pack ? s.me.pack.inv : [], ...Object.values(s.store), ...Object.values(s.floor)]) for (let i = l.length - 1; i >= 0; i--) if (!H.items[l[i].i]) l.splice(i, 1); const f = fresh(), old = s.me.lamp === undefined; s.play ??= s.t; s.life ??= {}; s.me = { ...f.me, ...s.me, on: 0 }; if (old) s.gift = 1; Object.assign(W, s); for (const id in W.seen) found(id, H.rooms[id]); return true; } catch (e) { return false; } }
+  function load() { if (H.TEST && !H.TEST_SAVE) return false; try { const s = JSON.parse(localStorage.getItem(SAVE)); if (!s || s.v !== W.v) return false; H.world(s.seed); if (!H.get(s.room)) return false; for (const l of [s.me.inv, s.me.pack ? s.me.pack.inv : [], ...Object.values(s.store), ...Object.values(s.floor)]) for (let i = l.length - 1; i >= 0; i--) if (!H.items[l[i].i]) l.splice(i, 1); const f = fresh(), old = s.me.lamp === undefined; s.play ??= s.t; s.life ??= {}; s.me = { ...f.me, ...s.me, on: 0 }; if (old) s.gift = 1; Object.assign(W, s); H.scenes?.clean(W); for (const id in W.seen) found(id, H.rooms[id]); return true; } catch (e) { return false; } }
   H.save = save; H.load = load;
   const gift = () => { if (!W.gift) return; delete W.gift; drop({ i: 'torch', n: 1 }); drop({ i: 'battery', n: 2 }); lay(); };   // a save from before there were flashlights
+  H.restart = () => H.net?.restart();
   H.begin = anew => {
     if (mode === 'open' || mode === 'play' && !anew || anew && (H.online || H.net?.used)) return;
     if (anew) {
@@ -381,6 +515,8 @@
   };
 
   H.boot = async () => {
+    localScenes = makeLocalScenes();
+    for (const id of H.scenes?.audio() || []) H.entityVoice.audioTime(id);
     H.touch = matchMedia('(hover: none) and (pointer: coarse)').matches;      // until the first click or tap says otherwise
     const img = s => new Promise((a, b) => { const i = new Image(); i.onload = () => a(i); i.onerror = b; i.src = s; });
     R = H.Renderer($('#view')); if (!R) { $('#fail').hidden = false; return; }
@@ -399,6 +535,7 @@
         else if (was && d.how === 'robbed') say('You shared. They took all of it.'); else { open(); H.ui.toast({ shared: 'You both shared', all: 'They shared. You took all of it', half: 'Your half' }[was ? d.how : ''] || (d.loot.length ? '' : 'Empty')); }
       }
     }).on('claim', d => { if (d.room === W.room && !d.got) H.ui.toast('Nothing taken'); });
+    if (NT) for (const kind of ['npc-line', 'npc-card', 'npc-stop', 'ping']) NT.on(kind, d => scenePacket(kind, d));
     H.online = !!NT && !q.has('offline') && (!H.TEST || q.has('net'));
     if (show && H.online) mode = 'open';
     saved = !want && load(); if (q.get('seed')) W.seed = +q.get('seed'); H.world(W.seed); H.enter(want && H.get(want) ? want : saved ? W.room : H.order[0], q.get('at'), saved); gift(); if (!want) tuck(); else pan = 0;
@@ -457,13 +594,19 @@
           if (pending === request) NT.connect(url, credentials, selected);
         } catch (e) { if (pending === request) fail(H.sessions ? e.message : undefined); }
       };
-      NT.on('welcome', w => {
+      const resume = w => { H.front.authDone(); delete W.gift; H.enter(w.room, w.rest, !w.fresh); if (w.fresh) tuck(w.rest); save(); };
+      NT.on('restarted', w => {
+        H.entityVoice.stop();
+        H.closet?.close(); H.ui.clear();
+        mode = 'menu'; paused = false; saved = true; sign = 9; pan = 1;
+        end = talk = fading = gone = null; fade = 1; held = mapOn = paddling = false; W.play = idle = 0;
+        H.front.open('main'); resume(w); H.begin();
+      }).on('welcome', w => {
         finish(); H.netMessage = '';
         name = w.name; token = w.token;
         if (NT.code) H.lastSession = NT.code;
         try { localStorage.setItem('hum-name', name); localStorage.setItem('hum-token', token); if (NT.code) localStorage.setItem(lastKey, NT.code); } catch (e) { }
-        const resume = () => { H.front.authDone(); delete W.gift; H.enter(w.room, w.rest, !w.fresh); if (w.fresh) tuck(w.rest); save(); };
-        if (mode === 'open') resumeRoom = resume; else resume();
+        if (mode === 'open') resumeRoom = () => resume(w); else resume(w);
       }).on('denied', d => {
         const automatic = pending?.automatic;
         finish(); NT.close();
@@ -493,7 +636,7 @@
       if ($('#online-name').open || e.metaKey || e.ctrlKey || e.altKey) return; if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault(); if (e.repeat) return; const c = e.code;
       idle = 0; if (['ShiftLeft', 'ShiftRight'].includes(c) && mode !== 'play') return; if (mode === 'open') { H.touch = H.pad = false; if (intro.t !== null) { if (c === 'Space') hush('key'); } else if (['Space', 'Enter', 'NumpadEnter'].includes(c)) H.skip(); return; } if (mode === 'menu' || paused) { if (c === 'KeyN') H.sound && H.sound.mute(); else if (!H.front.key(c) && c === 'Escape' && paused) H.pause(false); return; } if (end) return;
       if (mode === 'play' && H.closet && H.closet.key(c)) return;
-      if (c === 'KeyV') { H.voice.hold(true); H.entityVoice.hold(true); return; } if (H.ui.dealKey(c)) return; if (c === 'KeyN') H.sound && H.sound.mute(); else if (c === 'KeyM') H.mapToggle(); else if (c === 'Tab' || c === 'KeyI') { if (!talk) H.ui.bag(); } else if (c === 'Escape') { if (talk) H.ui.next(); else if (mapOn) mapOn = false; else if (!H.ui.close()) H.pause(true); } else if (c === 'KeyF') H.torch(); else if (c === 'KeyT' && live()) { H.voice.hold(false); H.entityVoice.hold(false); keys.clear(); const s = prompt('Say something'); if (s) H.net.chat(s); } else if (c === 'KeyC') H.hide(); else if (['KeyE', 'Space', 'Enter'].includes(c)) act(); else keys.add(c);
+      if (c === 'KeyV') { H.voice.hold(true); H.entityVoice.hold(true); if (!H.entityVoice.enabled && ghosts.some(b => b.k === 'guide' && dist(b) < 9)) H.ui.toast('To talk to Brian: Settings, then "Characters and entities hear you"', 5); return; } if (H.ui.dealKey(c)) return; if (c === 'KeyG') ping(); else if (c === 'KeyN') H.sound && H.sound.mute(); else if (c === 'KeyM') H.mapToggle(); else if (c === 'Tab' || c === 'KeyI') { if (!talk) H.ui.bag(); } else if (c === 'Escape') { if (talk) H.ui.next(); else if (mapOn) mapOn = false; else if (!H.ui.close()) H.pause(true); } else if (c === 'KeyF') H.torch(); else if (c === 'KeyT' && live()) { H.voice.hold(false); H.entityVoice.hold(false); keys.clear(); const s = prompt('Say something'); if (s) H.net.chat(s); } else if (c === 'KeyC') H.hide(); else if (['KeyE', 'Space', 'Enter'].includes(c)) act(); else keys.add(c);
     });
     addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space') loose('key'); if (e.code === 'KeyV') { H.voice.hold(false); H.entityVoice.hold(false); } }); const rest = () => { H.voice.hold(false); H.entityVoice.hold(false); held = false; loose(); keys.clear(); joy.x = joy.y = 0; joy.on = joy.at = null; }; addEventListener('blur', rest); document.addEventListener('visibilitychange', rest); addEventListener('contextmenu', e => e.preventDefault());
     // mouse: left uses, right lists. Touch: drag walks, tap uses, hold lists
