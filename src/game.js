@@ -54,6 +54,9 @@
   };
 
 
+  // for the owner's Developer menu: every hand-made room, then the set pieces the generators put at fixed places
+  H.devRooms = () => [...H.order.map(id => [id, H.rooms[id].level || 'OTHER', H.rooms[id].name || id]),
+    ...['l2~1,0', 'l2~0,1', 'l2~-1,0', 'l2~0,-1', 'l37~0,1', 'l37~1,0', 'l37~-1,0', 'l37~0,-1', 'l37~1,1'].map(id => { try { const r = H.get(id); return r && [id, r.level || 'OTHER', r.name || id]; } catch (e) { return null; } }).filter(Boolean)];
   H.enter = (id, at, keep) => {
     speech = null; pings.clear(); bagWas = false;
     const was = Q && W.room !== id && !live() ? D.leave(know(), id) : null; if (Q) R.unload(Q);

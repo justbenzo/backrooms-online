@@ -39,7 +39,7 @@
 </main>
 <script type="application/json" id="data">
 {
-  "updated": "2026-12-08",
+  "updated": "2026-12-10",
   "defaultLevel": "base",
   "mapSize": [
     766,
@@ -327,7 +327,7 @@
         2,
         0
       ],
-      "summary": "l2-pipes links Levels 1, 4, the pink-key sandrooms and l2-boiler. gen2.js stages Steam Line at 1,0, Series at 0,1 and Hot Spot at -1,0 relative to the generated origin. Some generated halls offer one-way white doors to 4.",
+      "summary": "l2-pipes links Levels 1, 4, the pink-key sandrooms and l2-boiler. The grey boiler door leads into l2~0,0. gen2.js places the Steam Line at l2~1,0, the Series at l2~0,1, the Hot Spot at l2~-1,0 and THE MANIFOLD at l2~0,-1. A guaranteed approach to the Manifold goes from the Steam Line via l2~1,-1. About one in sixteen eligible outer rooms is also a Manifold. Its bulkhead opens for 40 seconds. With four generated neighbors it gates the fourth hall connection. Otherwise it leads one way to Level 4. The Hot Spot and generated white doors offer other Level 4 routes.",
       "beats": [
         {
           "time": "0–0.5",
@@ -345,14 +345,14 @@
           "detail": "One holds eight tubes on, another seats a fuse for the emergency lights."
         },
         {
-          "time": "4–5",
-          "title": "Stoke and cross",
-          "detail": "Open the soft wall for 20 seconds and regroup in the office."
+          "time": "4–5.5",
+          "title": "Tune the Manifold and cross",
+          "detail": "Count in, play the three eight-step pipe parts and cross within 40 seconds. The bulkhead leads to Level 4 or the next generated hall. The Hot Spot is an alternate Level 4 route."
         }
       ],
-      "coop": "Held relay, chicken-shaped loot choice and shared timing. Generated paths allow separate visits to these pieces.",
-      "entities": "Smiler in Level 2. Darkness creates exposure in the Series.",
-      "recovery": "Steam pushes back. Near and far valves plus solo grace support retries. A failed crate decision loses its contents. The wall can be stoked again, and the existing white exits remain options.",
+      "coop": "Steam is a held relay and the crate is a chicken-shaped loot choice. The Manifold is a shared-clock coordination game. Three players can take a pipe each. Two can let one clean part echo while covering the other two. A fourth can call the count or watch the exit, with no required action. Three distinct contributors can earn In Tune for the party hat. Solo can play one clean part per loop and use the two-loop echoes.",
+      "entities": "The Smiler creates exposure in the dark Series. The Manifold's pressure and timing supply its challenge.",
+      "recovery": "The steam pushes players back toward a relay and a failed crate negotiation spills the contents. At the Manifold, a press on a rest or more than 140 ms off the beat clears that row and its echo. An incomplete row misses the clear. When every part is clean or echoing in the same completed loop, with at least one played live, the bulkhead opens. Repeat the phrase if it closes, or take the Hot Spot or white-door route to the office.",
       "score": [
         "D",
         "S",
@@ -366,22 +366,29 @@
         "flow",
         "split",
         "light",
-        "timer"
+        "timer",
+        "rhythm"
       ],
       "references": [
         "It Takes Two",
         "Overcooked",
-        "Rhythm Doctor"
+        "Rhythm Doctor",
+        "Soundfall",
+        "Rift of the NecroDancer"
       ],
       "sources": [
         {
           "label": "Wikidot",
           "url": "https://backrooms-wiki.wikidot.com/level-2"
+        },
+        {
+          "label": "Fandom · Pipe Dreams",
+          "url": "https://backrooms.fandom.com/wiki/Level_2"
         }
       ],
       "critique": {
-        "pace": "Right on the set-piece tour",
-        "complexity": "Uneven dependency",
+        "pace": "4–8.5 min for the optional tour",
+        "complexity": "Three valve roles and an optional fourth caller",
         "priority": "Medium",
         "beats": [
           {
@@ -400,38 +407,59 @@
             "max": 3
           },
           {
-            "title": "Stoke and cross",
-            "min": 0.5,
-            "max": 1
+            "title": "Tune the Manifold and cross",
+            "min": 1,
+            "max": 2.5
           }
         ],
         "total": [
-          3.5,
-          7
+          4,
+          8.5
         ],
-        "verdict": "Includes travel via the generated origin between pieces. Direct pipes-to-office travel can take under a minute. Steam and the fuse carry deliver the rise, but the Series holder faces a long wait while a runner goes to the far toolbox and back to the midpoint socket. Hot Spot's 20-second timer is generous once everyone knows the wall.",
-        "isometric": "First-person steam can obscure the destination. Isometric makes push lanes readable but the Series extends beyond the breaker's screen. Show the protected floor and report the runner's progress at the switch.",
+        "verdict": "The Series holder can spend most of the fuse run waiting. The Manifold is straightforward once the pattern is clear. At 98 BPM a loop takes about 4.9 seconds, so a missed note or slow handoff can quickly use up the two-loop echo. The tour earns 6/7. A visible first action needs to land in the first 30 seconds.",
+        "isometric": "At room scale the three strips compete for attention. Mark the player’s valve on the floor and place the current step, missed note and echo countdown by the focused valve. Keep those cues usable with sound muted.",
         "improvements": [
           {
-            "change": "Mark the valve handoff with matching paint and light up the blocked floor as the steam pressure returns.",
-            "why": "The first shove teaches a visible timing rule.",
+            "change": "Put a pressure diagram beside the approach door and label the valves **Low / Mid / High** on the floor.",
+            "why": "Show one demo loop with a clear downbeat and the instruction “Play on the marked steps.” The crew can name its first action in 30 seconds and choose stations before crowding the wall.",
+            "reference": "Rhythm Doctor",
+            "effort": "S",
+            "engine": "R15 tune patterns and existing wall/floor dressing"
+          },
+          {
+            "change": "Add a compact eight-step strip beside the focused valve with a moving beat marker, a mark on the missed step and an echo countdown.",
+            "why": "The next attempt starts with a clear correction. First-visit test in muted play and with uneven network latency.",
+            "reference": "Soundfall",
+            "effort": "M",
+            "engine": "R15 clock and per-row hit/echo state; new focus feedback"
+          },
+          {
+            "change": "For four friends, try a gauge operator who calls which pipe needs a refresh and releases a vent on the last rest of a second phrase.",
+            "why": "Use the first phrase as practice and keep the current three-pipe clear for smaller groups. This adds escalation and a fourth action that changes the outcome.",
+            "reference": "Rift of the NecroDancer",
+            "effort": "M",
+            "engine": "R15 rounds and gates; new vent input and round-specific cues"
+          },
+          {
+            "change": "Mark the steam-valve handoff with matching paint and light up the push lane as pressure returns.",
+            "why": "A shove teaches a visible timing rule.",
             "reference": "Overcooked",
             "effort": "S",
             "engine": "R15 flags and flows; room dressing"
           },
           {
-            "change": "Wire three runner landmarks to indicators at the breaker and add a far-side relay once the fuse is seated.",
-            "why": "The holder can call progress and take a turn moving.",
+            "change": "Wire runner landmarks to LEDs at the Series breaker and add a far-side relay after the fuse is seated.",
+            "why": "The holder can call progress and then move.",
             "reference": "Lethal Company",
             "effort": "M",
-            "engine": "R15 hold and lights; new station progress display"
+            "engine": "R15 hold and lights; new progress display"
           },
           {
-            "change": "Give the soft wall a three-stage cooling glow readable from the stoking handle.",
-            "why": "The exit becomes a group countdown with an intelligible reset.",
+            "change": "Show the bulkhead destination and a visible closing gauge, and give the Hot Spot wall a cooling glow.",
+            "why": "The group can choose its route and call when to cross or reset.",
             "reference": "It Takes Two",
             "effort": "S",
-            "engine": "R15 timed flags and gate; fixture art"
+            "engine": "R15 timed flags and gates; new fixture feedback"
           }
         ]
       },
@@ -2291,7 +2319,7 @@
     },
     {
       "to": "l4",
-      "label": "Generated white doors or the Hot Spot wall, which opens for 20 seconds.",
+      "label": "One way via generated white doors, the Hot Spot wall (20 seconds), or a tuned Manifold bulkhead (40 seconds) when it has fewer than four generated neighbors. With four, the bulkhead gates the next Level 2 hall.",
       "twoWay": false,
       "status": "built",
       "kind": "route",
@@ -2617,8 +2645,8 @@
     },
     {
       "id": "rhythm",
-      "label": "Rhythm locks · planned",
-      "description": "Play complementary parts against a shared beat to open a route.",
+      "label": "Rhythm lock",
+      "description": "Play complementary pipe patterns on a shared eight-step beat. Clean parts echo for two loops so smaller crews can hand off. The combined phrase opens a timed gate.",
       "icon": "M9 17V5l11-2v12 M9 17a3 2 0 1 0-6 0a3 2 0 1 0 6 0 M20 15a3 2 0 1 0-6 0a3 2 0 1 0 6 0"
     }
   ],
@@ -2626,12 +2654,17 @@
     {
       "name": "Rhythm Doctor",
       "url": "https://store.steampowered.com/app/774181/Rhythm_Doctor/",
-      "borrow": "One shared count and a forgiving practice phrase."
+      "borrow": "Make one beat unmistakable, then teach a phrase with a safe count-in."
     },
     {
       "name": "Soundfall",
       "url": "https://noodlecake.com/games/soundfall/",
-      "borrow": "Keep multiple players synchronized to a readable pulse."
+      "borrow": "Give each co-op player readable feedback against a shared pulse."
+    },
+    {
+      "name": "Rift of the NecroDancer",
+      "url": "https://braceyourselfgames.com/2024/06/20/rift-of-the-necrodancer-demo-out-now/",
+      "borrow": "A struck bat shifts lanes. Preview one change in a second phrase and let it alter who acts next."
     },
     {
       "name": "Paddle Paddle Paddle",
@@ -3190,7 +3223,7 @@ function renderCard() {
 }
 const updated = byId("updated");
 updated.dateTime = data.updated;
-updated.textContent = "Last updated " + data.updated + " · AI character review";
+updated.textContent = "Last updated " + data.updated;
 byId("ai-summary").textContent = data.aiCharacters.summary;
 for (const topic of data.aiCharacters.topics) {
   const column = el("div");
